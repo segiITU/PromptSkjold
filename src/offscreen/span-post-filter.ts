@@ -235,14 +235,126 @@ function propagateNames(text: string, spans: PiiSpan[], offsets: OffsetMap): Pii
   return added.length === 0 ? spans : [...spans, ...added].sort((a, b) => a.start - b.start);
 }
 
+/**
+ * Detections that belong together are reported as pieces (a street and number, then the postcode and town;
+ * the first and last name of one person). Each piece becomes its own placeholder, and a user who accepts only
+ * one leaves the rest in the text. These rules join the pieces before anything is replaced:
+ *
+ * - ADDRESS pieces with at most three characters of space, comma or line break between them, or a street and
+ *   house number followed by a postcode and town (a floor such as "2. th." may sit between them);
+ * - an ADDRESS that starts at a postcode is extended back over a street and house number right before it;
+ * - PERSON pieces separated by a single space, or by one initial and a full stop ("Jens P. Nielsen").
+ *
+ * (A rule span and a model span that overlap are already widened to their union in the Rust pipeline.)
+ */
+const NBSP = ' ';
+const ADDRESS_TIGHT_GAP = new RegExp(`^[ \\t\\r\\n,${NBSP}]{0,3}$`);
+const ADDRESS_FLOOR_GAP = new RegExp(`^[\\s,${NBSP}]{0,3}(?:\\d{1,2}\\.?[ ${NBSP}]?(?:th|tv|mf|st|midt)?\\.?)?[\\s,${NBSP}]{0,3}$`, 'i');
+const ENDS_WITH_HOUSE_NUMBER = /(?:\d+[A-Za-z]?\.?|\b(?:th|tv|mf|st|midt)\.?)$/i;
+const STARTS_WITH_POSTCODE = /^\d{4}(?:\s|$)/;
+/** House number (with letter, floor and side) right before a postcode: "14", "14B", "14, 2. th.", "3, st. tv.". */
+const HOUSE_NUMBER_BEFORE_POSTCODE = new RegExp(
+  `\\d{1,3}[A-Za-z]?(?:,?[ ${NBSP}]*(?:\\d{1,2}\\.|st\\.?)?[ ${NBSP}]*(?:th|tv|mf|midt)?\\.?)?[ \\t\\r\\n,${NBSP}]{1,3}$`
+);
+const MAX_STREET_WORDS = 3;
+
+/** Start index of "<Street words> <number>" that ends right before `at`, never reaching back past `floor`; null if none. */
+function streetStartBefore(text: string, at: number, floor: number): number | null {
+  const head = text.slice(Math.max(floor, at - 70), at);
+  const base = Math.max(floor, at - 70);
+  const number = HOUSE_NUMBER_BEFORE_POSTCODE.exec(head);
+  if (!number) return null;
+  // Walk back over capitalised words (or abbreviations such as "Gl." and "H.C.") before the number.
+  let cursor = number.index;
+  let words = 0;
+  let start = cursor;
+  while (words < MAX_STREET_WORDS) {
+    const before = head.slice(0, cursor).replace(/[  ]+$/, '');
+    const word = /[^\s ]+$/.exec(before)?.[0];
+    if (!word || !/^\p{Lu}/u.test(word) || !/^[\p{L}.\-]+$/u.test(word)) break;
+    start = before.length - word.length;
+    cursor = start;
+    words++;
+  }
+  return words === 0 ? null : base + start;
+}
+const NAME_GAP = new RegExp(`^[ ${NBSP}]$`);
+const NAME_INITIAL_GAP = new RegExp(`^[ ${NBSP}]\\p{Lu}\\.[ ${NBSP}]$`, 'u');
+const MAX_NAME_TOKENS = 5;
+
+function union(text: string, offsets: OffsetMap, a: PiiSpan, b: PiiSpan, entity_type: EntityType = a.entity_type): PiiSpan {
+  const start = Math.min(a.start, b.start);
+  const end = Math.max(a.end, b.end);
+  return { ...a, entity_type, start, end, score: Math.max(a.score, b.score), text: text.slice(offsets.toIndex(start), offsets.toIndex(end)) };
+}
+
+/** The model often calls the street name a place and the rest ("14, 8600 Silkeborg") the address. */
+const STARTS_WITH_HOUSE_NUMBER = /^\d{1,3}[A-Za-z]?(?:[\s,]|$)/;
+const SINGLE_SPACE = new RegExp(`^[ ${NBSP}]$`);
+const HOUSE_NUMBER_GAP = new RegExp(`^[ ${NBSP}]*\\d{1,3}[A-Za-z]?[\\s,${NBSP}]{0,4}$`);
+
+function mergeSplitSpans(text: string, spans: PiiSpan[], offsets: OffsetMap): PiiSpan[] {
+  if (spans.length === 0) return spans;
+  const sorted = spans.slice().sort((a, b) => a.start - b.start || a.end - b.end);
+
+  // An address that starts at a postcode takes the street and house number right before it.
+  const extended = sorted.map((span, i) => {
+    if (span.entity_type !== 'ADDRESS' || !STARTS_WITH_POSTCODE.test(span.text)) return span;
+    const at = offsets.toIndex(span.start);
+    // never reach back into another detection (a name right before the street)
+    let floor = 0;
+    for (let k = 0; k < sorted.length; k++) if (k !== i && sorted[k].end <= span.start) floor = Math.max(floor, offsets.toIndex(sorted[k].end));
+    const from = streetStartBefore(text, at, floor);
+    if (from === null) return span;
+    return { ...span, start: offsets.toByte(from), text: text.slice(from, offsets.toIndex(span.end)) };
+  });
+
+  const out: PiiSpan[] = [];
+  for (const span of extended) {
+    const prev = out[out.length - 1];
+    if (prev && prev.entity_type === 'LOCATION' && span.entity_type === 'ADDRESS' && span.start >= prev.end) {
+      const gap = text.slice(offsets.toIndex(prev.end), offsets.toIndex(span.start));
+      if (SINGLE_SPACE.test(gap) && STARTS_WITH_HOUSE_NUMBER.test(span.text)) {
+        out[out.length - 1] = union(text, offsets, prev, span, 'ADDRESS');
+        continue;
+      }
+    }
+    if (!prev || prev.entity_type !== span.entity_type || span.start < prev.end) {
+      if (prev && span.start < prev.end && prev.entity_type === span.entity_type && span.end > prev.end) out[out.length - 1] = union(text, offsets, prev, span);
+      else out.push(span);
+      continue;
+    }
+    const gap = text.slice(offsets.toIndex(prev.end), offsets.toIndex(span.start));
+    let join = false;
+    if (span.entity_type === 'ADDRESS') {
+      join =
+        ADDRESS_TIGHT_GAP.test(gap) ||
+        (ENDS_WITH_HOUSE_NUMBER.test(prev.text.trimEnd()) && STARTS_WITH_POSTCODE.test(span.text) && ADDRESS_FLOOR_GAP.test(gap)) ||
+        // a street name, then its house number sitting in the gap, then the postcode piece
+        (STARTS_WITH_POSTCODE.test(span.text) && HOUSE_NUMBER_GAP.test(gap) && /^\p{Lu}/u.test(prev.text) && !/\d/.test(prev.text));
+    } else if (span.entity_type === 'PERSON') {
+      const tokens = prev.text.split(/\s+/).length + span.text.split(/\s+/).length + (NAME_INITIAL_GAP.test(gap) ? 1 : 0);
+      join =
+        (NAME_GAP.test(gap) || NAME_INITIAL_GAP.test(gap)) &&
+        /^\p{Lu}/u.test(prev.text) &&
+        /^\p{Lu}/u.test(span.text) &&
+        tokens <= MAX_NAME_TOKENS;
+    }
+    if (join) out[out.length - 1] = union(text, offsets, prev, span);
+    else out.push(span);
+  }
+  return out;
+}
+
 export function applySpanPostFilters(
   text: string,
   spans: PiiSpan[],
-  options: { anchorAttributes?: boolean; anchorChars?: number; propagateNames?: boolean } = {}
+  options: { anchorAttributes?: boolean; anchorChars?: number; propagateNames?: boolean; mergeSplitSpans?: boolean } = {}
 ): PiiSpan[] {
   const offsets = buildOffsetMap(text);
   const cleaned = dropPlaceholdersAndBadAccounts(text, spans, offsets);
+  const joined = options.mergeSplitSpans === false ? cleaned : mergeSplitSpans(text, cleaned, offsets);
   const anchored =
-    options.anchorAttributes === false ? cleaned : anchorAttributes(cleaned, options.anchorChars ?? ATTRIBUTE_ANCHOR_CHARS);
+    options.anchorAttributes === false ? joined : anchorAttributes(joined, options.anchorChars ?? ATTRIBUTE_ANCHOR_CHARS);
   return options.propagateNames === false ? anchored : propagateNames(text, anchored, offsets);
 }

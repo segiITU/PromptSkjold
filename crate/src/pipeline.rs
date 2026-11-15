@@ -48,6 +48,13 @@ pub fn detect_with_external_spans(
         _ => true,
     });
 
+    // A model "phone" that is an amount, an id, a date fragment or a stray two-digit number is dropped
+    // with the same tests as the pattern rules (the model flags dot-grouped table amounts as phones).
+    ner_spans.retain(|span| {
+        span.entity_type != crate::types::EntityType::Phone
+            || !regex_recognizers::phone_span_is_noise(text, span.start, span.end)
+    });
+
     // Stage 3: Checksum validation (filter out invalid regex matches)
     regex_spans.retain(|span| checksum::validate(span));
 
@@ -78,7 +85,9 @@ pub fn detect_with_external_spans(
         config.context_boost,
     );
 
-    // Stage 5: Span merging (resolve overlaps)
+    // Stage 5: Span merging (resolve overlaps). A rule and the model that cut the same name or
+    // address differently are first widened to their union, so one detection covers it all.
+    merger::union_cross_source_overlaps(&mut all_spans, text);
     let merged = merger::merge_spans(all_spans);
 
     // Filter by source/type-aware confidence threshold
@@ -1065,5 +1074,42 @@ Ordrenummer: 20481937"), vec!["50930610"]);
             spans.iter().any(|s| s.entity_type == EntityType::Password && s.text == "secretpass"),
             "got {spans:?}"
         );
+    }
+
+    fn model_phone_spans(text: &str, matched: &str) -> Vec<PiiSpan> {
+        let spans = vec![external_span(text, matched, EntityType::Phone, 0.95)];
+        detect_with_external_spans(text, &default_config(), spans)
+            .into_iter()
+            .filter(|s| s.entity_type == EntityType::Phone)
+            .collect()
+    }
+
+    #[test]
+    fn model_phone_guesses_that_are_amounts_ids_or_tiny_numbers_are_dropped() {
+        // A model phone guess goes through the same noise tests as a pattern match.
+        for (text, matched) in [
+            ("Værdipapirer 28.887.000 27.005.000 28.367.000", "28.887.000"),
+            ("Resultat 359.730.631 360.595.706", "359.730.631"),
+            ("tilskud 2,08 243 27 pr. måned", "08 243 27"),
+            ("Plan 03-020-020 - Krebsestien", "03-020-020"),
+            ("Kommuneplan 2025-2037 20 for Ikast", "2025-2037 20"),
+            ("CVR-Nr.: 35 38 28 79 revisor", "35 38 28 79"),
+            ("Sagsnr. 31 13 13 67 behandlet", "31 13 13 67"),
+            ("Facade 9.8. mail og 35 stk", "35"),
+        ] {
+            assert!(model_phone_spans(text, matched).is_empty(), "kept model phone {matched:?} in {text:?}");
+        }
+    }
+
+    #[test]
+    fn model_phone_guesses_that_look_like_phones_are_kept() {
+        for (text, matched) in [
+            ("Kontakt skolen tlf. 4611 4600 i dag", "4611 4600"),
+            ("Ring på 50 93 06 10 senest fredag", "50 93 06 10"),
+            ("Telefon nr. 50930610 til kontoret", "50930610"),
+            ("Mobil: +45 28 71 40 93 eller", "+45 28 71 40 93"),
+        ] {
+            assert!(!model_phone_spans(text, matched).is_empty(), "dropped real model phone {matched:?} in {text:?}");
+        }
     }
 }

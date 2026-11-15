@@ -630,6 +630,159 @@ fn trim_international(text: &str) -> Option<usize> {
     Some(kept.len())
 }
 
+// --- Phone false-positive guards (amounts, ids, dates, glued tokens) ---
+//
+// Measured on 1,244 real municipal-document passages: most false "phone" marks were amounts
+// grouped in threes ("28.887.000"), numbers glued to ids or dates, and case/document numbers.
+
+/// "28.887.000", "359 730 631": every group after the first is exactly three digits.
+static AMOUNT_GROUPED_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^\d{1,3}(?:[. \x{a0}]\d{3})+$").unwrap());
+
+/// Fragments of dates and periods: "27-08-2026", "08-2026", "2025-2037", "2025-37".
+static DATEISH_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"\b(?:0?[1-9]|[12]\d|3[01])[\-./](?:0?[1-9]|1[0-2])[\-./](?:19|20)?\d{2}\b",
+        r"|\b(?:0?[1-9]|1[0-2])[\-./](?:19|20)\d{2}\b",
+        r"|\b(?:19|20)\d{2}[\-\x{2013}](?:19|20)?\d{2}\b"
+    ))
+    .unwrap()
+});
+
+/// "2027 2028 2029 2030": a row of years.
+static YEAR_LIST_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(?:(?:19|20)\d{2}[ \t\x{a0}]+){2,}(?:19|20)\d{2}$").unwrap());
+
+/// Currency/unit right after the number: "12 345 678 kr", "4 mio.", "25 %".
+static UNIT_AFTER_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^[ \t\x{a0}]{0,2}(?:(?i:kr|dkk|mio|mia|tkr|eur|euro|pct|procent)\b|[%\x{20ac}$])").unwrap()
+});
+
+/// Currency right before the number: "kr. 12 345 678", "DKK 123 456 789", "€ 123 456 789".
+static UNIT_BEFORE_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?:(?i:kr|dkk|eur|euro)\.?|[\x{20ac}$])[ \t\x{a0}]{0,2}$").unwrap()
+});
+
+/// Id words directly before a number: "Sagsnr. 12", "J.nr.:", "Dok-ID", "bilag", "CVR", "ref." ...
+static ID_WORD_BEFORE_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"(?i)(?:^|[^\p{L}])(?:sags?(?:nr|id|nummer)?|j\.?[ ]?nr|jnr|journal(?:nr|nummer)?",
+        r"|dok(?:ument)?(?:[ \-]?(?:id|nr|nummer))?|bilag|id|nr|matr(?:ikel)?(?:[ .]?nr)?",
+        r"|cvr(?:[ \-]?nr)?|ref|ean|ordre(?:nr)?|fakturanr|fakturanummer|l\x{f8}benr|p-?nr)",
+        r"\.?[ \t\x{a0}:#\-]{0,3}$"
+    ))
+    .unwrap()
+});
+
+/// A phone word directly before the number ("Tlf.", "Telefon nr.", "Mobil:"): outranks an id word
+/// such as the "nr." in "Tlf.nr.".
+static PHONE_CUE_DIRECT_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"(?i)(?:^|[^\p{L}])(?:tlf|tel|telefon|telefonnr|tlfnr|mobil|mobilnr|fax|phone|mobile|cell|ring|ringe|kontakt)",
+        r"\.?[ \t\x{a0}\-]*(?:nr\.?|nummer)?[ \t\x{a0}:\-]{0,3}$"
+    ))
+    .unwrap()
+});
+
+/// A phone cue within the 30 characters before a bare 8-digit number.
+static PHONE_CUE_NEAR_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"(?i)(?:^|[^\p{L}])(?:(?:tlf|tel|telefon|mobil)(?:[ \-]?nr|nummer)?|fax|phone|mobile|cell|call|dial|reach|ring|ringe|kontakt)\b",
+        r"|\+45|\b0045"
+    ))
+    .unwrap()
+});
+
+/// Up to `max_chars` characters before `start`, not crossing a line break.
+fn before_on_line(text: &str, start: usize, max_chars: usize) -> &str {
+    let head = &text[..start];
+    let line_start = head.rfind('\n').map_or(0, |i| i + 1);
+    let line = &head[line_start..];
+    match line.char_indices().rev().nth(max_chars.saturating_sub(1)) {
+        Some((i, _)) if line.chars().count() > max_chars => &line[i..],
+        _ => line,
+    }
+}
+
+/// True when a phone-shaped match is really an amount, an id, a date fragment or a piece of a longer
+/// token. `bare` marks the unprefixed 8-digit rule, which also needs a phone cue before it.
+fn phone_match_is_noise(text: &str, start: usize, end: usize, bare: bool) -> bool {
+    let m = &text[start..end];
+    if is_explicit_international(m) {
+        return false; // "+45 ..." / "0045 ..." carries its own cue
+    }
+    let before = before_on_line(text, start, 30);
+    let after_all = &text[end..];
+    let after_line = after_all.split('\n').next().unwrap_or("");
+
+    // A phone word directly before the number ("Tlf.", "Mobil:") outranks the adjacency guards below, so
+    // "tlf. 50930610/20304050" and "tlf. 50930610,20304050" keep both numbers.
+    let cue_direct = PHONE_CUE_DIRECT_RE.is_match(before);
+
+    // 1. amounts: groups of three, decimal comma, currency/unit next to the number
+    if AMOUNT_GROUPED_RE.is_match(m) || YEAR_LIST_RE.is_match(m) {
+        return true;
+    }
+    if UNIT_AFTER_RE.is_match(after_line) || UNIT_BEFORE_RE.is_match(before) {
+        return true;
+    }
+    let mut prev = text[..start].chars().rev();
+    let (p1, p2) = (prev.next(), prev.next());
+    let mut next = after_all.chars();
+    let (n1, n2) = (next.next(), next.next());
+    let digit = |c: Option<char>| c.is_some_and(|c| c.is_ascii_digit());
+    let alnum = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric());
+    if !cue_direct && ((n1 == Some(',') && digit(n2)) || (p1 == Some(',') && digit(p2))) {
+        return true; // decimal comma: "2,08 243 27"
+    }
+    // 4. inside a longer token: digit string continues over "." or ",", glued with / _ -
+    if !cue_direct
+        && (((p1 == Some('.') || p1 == Some(',')) && digit(p2)) || ((n1 == Some('.') || n1 == Some(',')) && digit(n2)))
+    {
+        return true;
+    }
+    if !cue_direct && matches!(p1, Some('/') | Some('_') | Some('-')) && alnum(p2) {
+        return true;
+    }
+    if !cue_direct && (matches!(n1, Some('/') | Some('_')) || (n1 == Some('-') && alnum(n2))) {
+        return true;
+    }
+    // 3. ids: "Sagsnr.", "J.nr.", "Dok-ID", "CVR", "ref." right before (a direct phone word wins)
+    if !cue_direct && ID_WORD_BEFORE_RE.is_match(before) {
+        return true;
+    }
+    if !cue_direct {
+        // dates and year ranges inside the match; hyphenated id shapes such as 03-020-020
+        if DATEISH_RE.is_match(m) {
+            return true;
+        }
+        let groups: Vec<&str> = m.split(|c: char| !c.is_ascii_digit()).filter(|g| !g.is_empty()).collect();
+        if m.contains('-')
+            && groups.len() == 3
+            && groups.iter().all(|g| g.len() <= 3)
+            && groups.iter().map(|g| g.len()).sum::<usize>() <= 9
+        {
+            return true;
+        }
+    }
+    // 2. a bare 8-digit number needs a phone cue within ~30 characters before it
+    if bare && !PHONE_CUE_NEAR_RE.is_match(before) {
+        return true;
+    }
+    false
+}
+
+/// The same noise test for a PHONE span reported by the model (byte offsets into `text`): fewer than
+/// six digits is not a phone number, and amounts, ids, date fragments and glued tokens are rejected
+/// exactly as for the pattern rules.
+pub fn phone_span_is_noise(text: &str, start: usize, end: usize) -> bool {
+    if start >= end || end > text.len() || !text.is_char_boundary(start) || !text.is_char_boundary(end) {
+        return false;
+    }
+    let digits = text[start..end].chars().filter(|c| c.is_ascii_digit()).count();
+    digits < 6 || phone_match_is_noise(text, start, end, false)
+}
+
 /// Run all regex recognizers against the input text.
 /// Returns candidate PII spans with their type and base confidence score.
 pub fn detect_regex(text: &str) -> Vec<PiiSpan> {
@@ -647,6 +800,17 @@ pub fn detect_regex(text: &str) -> Vec<PiiSpan> {
             if recognizer.entity_type == EntityType::Phone
                 && !mat.as_str().starts_with("0045")
                 && is_full_match(&DK_BANK_ACCOUNT_RE, mat.as_str())
+            {
+                continue;
+            }
+
+            if recognizer.entity_type == EntityType::Phone
+                && phone_match_is_noise(
+                    text,
+                    mat.start(),
+                    mat.end(),
+                    std::ptr::eq(recognizer.pattern, &DK_PHONE_BARE_RE),
+                )
             {
                 continue;
             }
@@ -1156,9 +1320,9 @@ mod phone_tests {
 
     #[test]
     fn bare_eight_digit_runs_are_low_score_candidates_with_a_2_to_9_first_digit() {
-        // The recognizer emits a bare 8-digit run starting 2-9 at 0.36; the pipeline only keeps it
-        // when a phone keyword is on the same line within the window (see pipeline tests).
-        for text in ["tlf 20123456 tak", "tlf 50930610 tak", "ordre 50930610"] {
+        // The recognizer emits a bare 8-digit run starting 2-9 at 0.36, but only when a phone cue stands
+        // within ~30 characters before it; the pipeline then keeps it via the same-line keyword boost.
+        for text in ["tlf 20123456 tak", "tlf 50930610 tak", "ring 50930610"] {
             let spans: Vec<_> = detect_regex(text)
                 .into_iter()
                 .filter(|s| s.entity_type == EntityType::Phone)
@@ -1167,6 +1331,9 @@ mod phone_tests {
             assert!((spans[0].score - BARE_PHONE_SCORE).abs() < 1e-9, "{text:?}: {spans:?}");
         }
         // First digit 0 or 1, or not eight digits: no bare candidate.
+        // No cue before the number (an order number, or the word only after it): no candidate at all.
+        assert!(phones("ordre 50930610").is_empty());
+        assert!(phones("50930610 tlf").is_empty());
         assert!(phones("tlf 12345678 tak").is_empty());
         assert!(phones("tlf 02345678 tak").is_empty());
         assert!(phones("tlf 1234567 tak").is_empty());
@@ -1404,5 +1571,95 @@ mod bank_label_tests {
         assert!(!not_the_extensions_own_account("1234konto1234567999"));
         assert!(not_the_extensions_own_account("5678 konto 9876543210"));
         assert!(not_the_extensions_own_account("1234 konto 7654321098"));
+    }
+}
+
+#[cfg(test)]
+mod phone_noise_tests {
+    use super::*;
+
+    fn phones(text: &str) -> Vec<String> {
+        detect_regex(text)
+            .into_iter()
+            .filter(|s| s.entity_type == EntityType::Phone)
+            .map(|s| s.text)
+            .collect()
+    }
+
+    fn assert_no_phone(text: &str) {
+        let found = phones(text);
+        assert!(found.is_empty(), "unexpected phone(s) {found:?} in {text:?}");
+    }
+
+    fn assert_has_phone(text: &str, expected: &str) {
+        let found = phones(text);
+        assert!(found.iter().any(|f| f == expected), "expected {expected:?} in {text:?}, got {found:?}");
+    }
+
+    #[test]
+    fn dot_grouped_amounts_are_not_phones() {
+        assert_no_phone("Værdipapirer 28.887.000 27.005.000 28.367.000");
+        assert_no_phone("Resultat 359.730.631 360.595.706 865.075 Overskud");
+        assert_no_phone("Landsbyudviklingspulje 36.645 31.520 29.401 28.020");
+        assert_no_phone("Sum 123 456 789");
+    }
+
+    #[test]
+    fn amounts_with_decimal_comma_or_unit_are_not_phones() {
+        assert_no_phone("Saldo 2,08 243 27 pr. måned");
+        assert_no_phone("Beløb 61 73,4 77,9 82,8");
+        assert_no_phone("Tilskud på 12 345 678 kr til projektet");
+        assert_no_phone("Budget 123 456 789 mio. samlet");
+        assert_no_phone("Udgift DKK 123.456.789 i alt");
+        assert_no_phone("Stigning på 20 34 56 78 %");
+    }
+
+    #[test]
+    fn case_and_document_numbers_are_not_phones() {
+        assert_no_phone("Sagsnr. 31 13 13 67 behandlet");
+        assert_no_phone("J.nr.: 26-0198241 modtaget");
+        assert_no_phone("Dok-ID 26 40 01 75 vedlagt");
+        assert_no_phone("Bilag 20 14 66 17 til punkt 3");
+        assert_no_phone("CVR 20814616 og EAN 57980");
+        assert_no_phone("Ref. 28 71 40 93 senest");
+        assert_no_phone("Matr. nr. 12 34 56 78");
+    }
+
+    #[test]
+    fn digits_inside_longer_tokens_are_not_phones() {
+        assert_no_phone("Plan 03-020-020 - Krebsestien");
+        assert_no_phone("Kommuneplan 2025-2037 20 for Ikast");
+        assert_no_phone("Perioden 2027 2028 2029 2030 i alt");
+        assert_no_phone("sti/28 71 40 93/90 vedlagt");
+        assert_no_phone("kode AB-28 71 40 93 gælder");
+        assert_no_phone("dato 28-09-2026 183 2");
+        assert_no_phone("Ordre S00-18-26 afsluttet");
+    }
+
+    #[test]
+    fn bare_eight_digits_need_a_phone_cue_before_them() {
+        assert_no_phone("Løbenummer 50930610 er oprettet");
+        assert_no_phone("50930610 er mit tlf");
+        assert_no_phone("Se tlf. i oversigten over alle de mange afdelinger og kontorer. Linje 50930610");
+        assert_has_phone("Tlf. 50930610 på kontoret", "50930610");
+        assert_has_phone("Ring på 50930610 i dag", "50930610");
+        assert_has_phone("mobil: 50930610", "50930610");
+        assert_has_phone("Kontakt Mette 50930610", "50930610");
+    }
+
+    #[test]
+    fn real_phones_still_match() {
+        assert_has_phone("Kontakt: +45 12 34 56 78", "+45 12 34 56 78");
+        assert_has_phone("tlf 0045 50930610 tak", "0045 50930610");
+        assert_has_phone("Tlf. 47 78 40 00 mail@kommune.dk", "47 78 40 00");
+        assert_has_phone("TLF. 46 11 47 00 | Skole", "46 11 47 00");
+        assert_has_phone("Tlf.nr. 50 93 06 10", "50 93 06 10");
+        assert_has_phone("Telefon nr. 50930610", "50930610");
+        assert_has_phone("Mobil 20 11 20 20 eller", "20 11 20 20");
+        assert_has_phone("Call +1-212-555-1234 now", "+1-212-555-1234");
+        assert_has_phone("ring 28 71 40 93.", "28 71 40 93");
+        assert_has_phone("Tlf: (030) 1234567", "(030) 1234567");
+        assert_has_phone("Tlf. 50930610/20304050 kontoret", "50930610");
+        assert_has_phone("Tlf. 50930610,20304050 kontoret", "50930610");
     }
 }

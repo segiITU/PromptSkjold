@@ -41,6 +41,54 @@ pub fn merge_spans(mut spans: Vec<PiiSpan>) -> Vec<PiiSpan> {
     merged
 }
 
+/// Entity types whose extent is a judgement call (where a name or an address starts and stops).
+/// A rule and the model often agree on the thing but cut it differently; both are right about part of it.
+fn has_soft_extent(entity_type: EntityType) -> bool {
+    matches!(
+        entity_type,
+        EntityType::Person | EntityType::Address | EntityType::Location | EntityType::Organization | EntityType::JobTitle
+    )
+}
+
+/// When a rule span and a model span of the same soft type overlap, widen both to their union, so the
+/// span that survives the merge covers everything either of them found (one detection, one placeholder).
+/// Structured types (e-mail, phone, CPR, card, IBAN ...) keep their exact extent.
+pub fn union_cross_source_overlaps(spans: &mut [PiiSpan], text: &str) {
+    for _ in 0..3 {
+        spans.sort_by_key(|s| (s.start, s.end));
+        let mut changed = false;
+        for i in 0..spans.len() {
+            if !has_soft_extent(spans[i].entity_type) {
+                continue;
+            }
+            for j in (i + 1)..spans.len() {
+                if spans[j].start >= spans[i].end {
+                    break;
+                }
+                if spans[j].entity_type != spans[i].entity_type || spans[j].source == spans[i].source {
+                    continue;
+                }
+                let start = spans[i].start.min(spans[j].start);
+                let end = spans[i].end.max(spans[j].end);
+                if end > text.len() || !text.is_char_boundary(start) || !text.is_char_boundary(end) {
+                    continue;
+                }
+                for k in [i, j] {
+                    if spans[k].start != start || spans[k].end != end {
+                        spans[k].start = start;
+                        spans[k].end = end;
+                        spans[k].text = text[start..end].to_string();
+                        changed = true;
+                    }
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+}
+
 fn should_replace(existing: &PiiSpan, candidate: &PiiSpan) -> bool {
     let existing_precedence = precedence(existing);
     let candidate_precedence = precedence(candidate);
@@ -208,6 +256,46 @@ mod tests {
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].entity_type, EntityType::CreditCard);
         assert_eq!(result[0].source, DetectionSource::Regex);
+    }
+
+    #[test]
+    fn a_rule_span_and_a_model_span_of_the_same_soft_type_merge_into_their_union() {
+        let text = "Bor paa Vestergade 14, 2. th., 8600 Silkeborg i dag";
+        let mut spans = vec![
+            sourced_span(8, 22, 0.80, EntityType::Address, DetectionSource::Regex),
+            sourced_span(14, 46, 0.95, EntityType::Address, DetectionSource::Ner),
+        ];
+        union_cross_source_overlaps(&mut spans, text);
+        let result = merge_spans(spans);
+        assert_eq!(result.len(), 1);
+        assert_eq!((result[0].start, result[0].end), (8, 46));
+        assert_eq!(result[0].text, &text[8..46]);
+    }
+
+    #[test]
+    fn union_leaves_structured_types_other_types_and_same_source_alone() {
+        let text = "0123456789abcdefghijklmnopqrstuvwxyz";
+        let mut structured = vec![
+            sourced_span(0, 10, 0.95, EntityType::Email, DetectionSource::Regex),
+            sourced_span(5, 15, 0.95, EntityType::Email, DetectionSource::Ner),
+        ];
+        union_cross_source_overlaps(&mut structured, text);
+        assert_eq!((structured[0].start, structured[0].end), (0, 10));
+        assert_eq!((structured[1].start, structured[1].end), (5, 15));
+
+        let mut mixed = vec![
+            sourced_span(0, 10, 0.9, EntityType::Person, DetectionSource::Regex),
+            sourced_span(5, 15, 0.9, EntityType::Organization, DetectionSource::Ner),
+        ];
+        union_cross_source_overlaps(&mut mixed, text);
+        assert_eq!((mixed[0].start, mixed[0].end), (0, 10));
+
+        let mut same = vec![
+            sourced_span(0, 10, 0.9, EntityType::Person, DetectionSource::Ner),
+            sourced_span(5, 15, 0.9, EntityType::Person, DetectionSource::Ner),
+        ];
+        union_cross_source_overlaps(&mut same, text);
+        assert_eq!((same[0].start, same[0].end), (0, 10));
     }
 
     #[test]
