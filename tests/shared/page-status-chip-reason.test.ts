@@ -156,8 +156,16 @@ describe('deriveChipReason', () => {
   });
 });
 
+describe('protection off', () => {
+  test('outranks every other state, with or without a system status', () => {
+    expect(deriveChipReason({ status: null, protectionOff: true })).toBe('protection-off');
+    expect(deriveChipReason({ status: null, protectionOff: true, composerMissing: true })).toBe('protection-off');
+  });
+});
+
 describe('chipReasonMessage', () => {
   const required: Record<ChipReason, RegExp> = {
+    'protection-off': /is off on this page/i,
     'composer-not-found': /message box/i,
     'pattern-only': /pattern detection only/i,
     'low-memory-protection': /low memory protection/i,

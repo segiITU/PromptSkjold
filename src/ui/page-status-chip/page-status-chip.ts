@@ -39,6 +39,7 @@ const CHIP_STYLES = `
     pointer-events: auto;
   }
 
+  .pg-chip[data-reason="protection-off"],
   .pg-chip[data-reason="model-failed"],
   .pg-chip[data-reason="low-memory-protection"],
   .pg-chip[data-reason="composer-not-found"] { border-left-color: var(--c-cpr); }

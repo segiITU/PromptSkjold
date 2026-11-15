@@ -67,6 +67,7 @@ export const daOptions = {
   'vlt.hint': 'Gemt på tværs af samtaler og chatbots',
   'vlt.intro':
     'Hver person eller oplysning, PromptSkjold finder, gemmes én gang og genbruges overalt. Vælg Opdigtet for at bytte pladsholdere som [PERSON_1] med troværdige, men opdigtede værdier som Jordan Park. Det giver ofte bedre svar fra chatbotten. Fastgør en post for at låse dens erstatning.',
+  'vlt.retention': 'Poster, du ikke har fastgjort, fjernes {n} dage efter, at de sidst blev brugt. Fastgør en post for at beholde den.',
   'vlt.enable': 'Husk på tværs af samtaler',
   'vlt.defaultMode': 'Standardtilstand',
   'vlt.modeAria': 'Standard for erstatning',

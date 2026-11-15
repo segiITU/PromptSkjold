@@ -63,7 +63,7 @@
 					<SiteStatusIcon state={status.state} />
 					<span class="host">{site.host}</span>
 					{#if status.state === 'pending'}<span class="tag">{t.pending}</span>{/if}
-					{#if status.state === 'active'}<span class="tag">{t.active}</span>{/if}
+					{#if status.state === 'active'}<span class="tag">{snapshot.verified?.[site.host] ? t.active : t.activeUnverified}</span>{/if}
 					<span class="spacer"></span>
 					{#if status.state === 'error'}
 						<button class="pk-btn pk-btn-outline pk-btn-sm" type="button" onclick={() => addUserSite(site.host)}>{t.retry}</button>

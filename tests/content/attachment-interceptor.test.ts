@@ -541,6 +541,34 @@ describe('PDF handling', () => {
     expect(asked[0].notes?.[0]).toMatch(/1 scanned page was not read/);
   });
 
+  test('a picture whose text could not be read clearly is not passed silently', async () => {
+    const { interceptor, asked } = setup(payload({ unclear: true }), 'drop');
+    expect(await interceptor.filter([image('sideways-letter.png')])).toEqual([]);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].notes?.[0]).toMatch(/could not be read clearly/);
+  });
+
+  test('the user may still attach a picture that could not be read clearly', async () => {
+    const { interceptor } = setup(payload({ unclear: true }), 'attach');
+    const file = image('blurred.png');
+    expect(await interceptor.filter([file])).toEqual([file]);
+  });
+
+  test('an unclear picture with findings carries the note into its review', async () => {
+    const { interceptor, reviewedImages } = setup(payload({ unclear: true, spans: [span('CPR')], boxes: [[box]] }), 'attach');
+    await interceptor.filter([image('id-card.png')]);
+    expect(reviewedImages[0].notes[0]).toMatch(/could not be read clearly/);
+  });
+
+  test('a PDF with scanned pages that could not be read clearly is not passed silently', async () => {
+    const { interceptor, asked } = setup(
+      payload({ pdf: { pages: [{ page: 1, kind: 'ocr' }], truncated: false, unreadScans: 0, unreadReason: null, unclearScans: 1, pageCount: 1 } }),
+      'drop',
+    );
+    expect(await interceptor.filter([pdf()])).toEqual([]);
+    expect(asked[0].notes?.[0]).toMatch(/1 scanned page\(s\) could not be read clearly/);
+  });
+
   test('a long PDF is not offered as a blacked-out copy', async () => {
     const pages = new Array(30).fill({ page: 1, kind: 'text' });
     const { interceptor, reviewed } = setup(

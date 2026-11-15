@@ -2,7 +2,7 @@ import { anonymizeWithVault } from '../shared/anonymizer';
 import { placeholder } from '../shared/constants';
 import { ENTITY_TYPES, type EntityType, type PiiSpan } from '../shared/message-types';
 import {
-  activeReplacement, deleteRecord, isIdentityRecord, loadIdentityVault, normalizeKey, saveIdentityVault,
+  activeReplacement, deleteRecord, dropExpiredRecords, isIdentityRecord, loadIdentityVault, normalizeKey, saveIdentityVault,
   updateRecord, type IdentityRecord, type IdentityVaultData,
 } from '../shared/identity-vault';
 import { byteOffsetToStringIndex, stringIndexToByteOffset } from '../shared/text-offsets';
@@ -78,6 +78,7 @@ export function createVaultOperationExecutor(
   return (operation) => {
     const task = queue.then(async (): Promise<VaultOperationResult> => {
       const vault = await load();
+      dropExpiredRecords(vault);
       reconcile(vault);
       let result: VaultOperationResult = { vault };
       switch (operation?.kind) {
@@ -165,6 +166,23 @@ export function createVaultOperationExecutor(
 
 const execute = createVaultOperationExecutor();
 
+/** Remove entries past their retention time. Run when the browser starts; every vault operation does the same. */
+export async function purgeExpiredVaultRecords(): Promise<void> {
+  const vault = await loadIdentityVault();
+  if (dropExpiredRecords(vault) > 0) await saveIdentityVault(vault);
+}
+
+/**
+ * True when the message comes from one of the extension's own pages (options, popup), not from a content
+ * script. A content script runs inside a chat page; the browser sets `sender.url` to that page's address,
+ * so a page that got control of a content script cannot pass for an extension page.
+ */
+export function isExtensionPageSender(sender: chrome.runtime.MessageSender): boolean {
+  if (sender.id !== chrome.runtime.id) return false;
+  const origin = chrome.runtime.getURL('');
+  return typeof sender.url === 'string' && sender.url.startsWith(origin);
+}
+
 /** Returns true only when it has claimed the asynchronous VAULT_OPERATION response. */
 export function handleVaultMessage(
   message: unknown, sender: chrome.runtime.MessageSender, sendResponse: (response: VaultOperationResponse) => void,
@@ -172,6 +190,13 @@ export function handleVaultMessage(
   if (!message || (message as { type?: string }).type !== 'VAULT_OPERATION') return false;
   if (sender.id && sender.id !== chrome.runtime.id) {
     sendResponse({ type: 'VAULT_ERROR', error: 'Invalid identity vault sender.' });
+    return true;
+  }
+  // A chat page only ever needs new replacements. Editing, deleting, clearing and importing belong to the
+  // options page; taking them from a content script would let a compromised page rewrite the vault.
+  const kind = (message as { payload?: VaultOperation }).payload?.kind;
+  if (kind !== 'anonymize' && !isExtensionPageSender(sender)) {
+    sendResponse({ type: 'VAULT_ERROR', error: 'This identity vault operation is only available from the settings page.' });
     return true;
   }
   void execute((message as { payload: VaultOperation }).payload)

@@ -4,7 +4,7 @@ PromptSkjold is a public beta. Please report suspected security or privacy issue
 
 ## Private Reporting
 
-Send sensitive reports to `kontakt@ermias.ai`.
+Use GitHub's private vulnerability reporting on this repository (Security tab, "Report a vulnerability"), or send sensitive reports to `kontakt@ermias.ai`.
 
 Include:
 

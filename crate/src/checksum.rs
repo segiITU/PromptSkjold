@@ -8,9 +8,21 @@ pub fn validate(span: &PiiSpan) -> bool {
         EntityType::Iban => validate_iban(&span.text),
         EntityType::Ssn => validate_ssn_format(&span.text),
         EntityType::Cpr => validate_cpr(&span.text),
+        EntityType::IpAddress => validate_ip_value(&span.text),
         // No checksum for other types — pass through
         _ => true,
     }
+}
+
+/// An IPv4 match is already bounded by its pattern. An IPv6 match (it has a colon) must hold a digit
+/// and at least two groups: "f64::MAX" and "abc::def" in program code have the same shape as a
+/// shortened address.
+pub fn validate_ip_value(text: &str) -> bool {
+    if !text.contains(':') {
+        return true;
+    }
+    let groups = text.split(':').filter(|group| !group.is_empty()).count();
+    groups >= 2 && text.chars().any(|c| c.is_ascii_digit())
 }
 
 /// Luhn algorithm for credit card number validation.

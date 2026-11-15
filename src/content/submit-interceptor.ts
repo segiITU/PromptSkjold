@@ -12,6 +12,7 @@ import { detectionOptionsFromSettings } from '../shared/detection-config';
 import { loadSettings } from '../shared/storage';
 import { sendRuntimeMessageBestEffort } from './runtime-messaging';
 import { requirePiiResult } from '../shared/detection-result';
+import { editableHostOf, isPlausibleComposerTarget } from './paste-interceptor';
 
 /** How long to wait for the site's send button to become clickable. */
 const SEND_BUTTON_WAIT_MS = 1000;
@@ -30,6 +31,11 @@ export interface SubmitInterceptorCallbacks {
   onCanceled: () => void;
   /** Submit held because no composer could be found to read. */
   onComposerMissing?: () => void;
+  /**
+   * The site adapter found no message box, and the field being typed in was taken as the message box instead.
+   * Protection held, on a guess; what the adapter knows about this site has gone stale.
+   */
+  onGenericComposer?: () => void;
 }
 
 export interface SubmitInterceptorOptions {
@@ -112,6 +118,11 @@ export class SubmitInterceptor {
   private activeRequestId: string | null = null;
   private canceledRequestIds = new Set<string>();
   private composer: HTMLElement | null = null;
+  /**
+   * The field taken as the message box while the adapter finds none (see `composerFor`).
+   * Only consulted while the adapter still finds nothing.
+   */
+  private fallbackComposer: HTMLElement | null = null;
 
   constructor(
     adapter: SiteAdapter,
@@ -184,19 +195,41 @@ export class SubmitInterceptor {
 
   private ensureSnapshot(): boolean {
     const composer = this.composer;
-    if (composer?.isConnected && this.adapter.getInputElement() === composer
+    if (composer?.isConnected && this.currentComposer() === composer
       && window.location.href === this.composerUrl && readComposerText(composer) === this.composerText) return true;
     this.finish();
     this.callbacks.onError('Message NOT sent: the message or conversation changed. Review it and press send again.');
     return false;
   }
 
+  /** The message box as the adapter knows it, or the field taken in its place while the adapter finds none. */
+  private currentComposer(): HTMLElement | null {
+    const adapterInput = this.adapter.getInputElement();
+    if (adapterInput) return adapterInput;
+    return this.fallbackComposer?.isConnected ? this.fallbackComposer : null;
+  }
+
+  /**
+   * The message box this key press belongs to, or null when it is not aimed at one.
+   *
+   * When the adapter finds no message box at all, its selectors have most likely stopped matching the site.
+   * Letting Enter through then would send typed text unchecked with nothing said, so the multi-line field
+   * being typed in is taken as the message box. A field the adapter does not own while it does find a
+   * message box is something else (an edit box, a settings field) and is left alone: Enter there may only
+   * mean a new line.
+   */
   private composerFor(target: EventTarget | null): HTMLElement | null {
     const adapterInput = this.adapter.getInputElement();
-    if (!adapterInput) return null;
     const node = target as Node | null;
-    if (node && (adapterInput === node || adapterInput.contains(node))) return adapterInput;
-    return null;
+    if (adapterInput) {
+      if (node && (adapterInput === node || adapterInput.contains(node))) return adapterInput;
+      return null;
+    }
+    if (!isPlausibleComposerTarget(target)) return null;
+    const host = editableHostOf(target) ?? (target as HTMLElement);
+    this.fallbackComposer = host;
+    this.callbacks.onGenericComposer?.();
+    return host;
   }
 
   private handleKeydown = (event: KeyboardEvent): void => {
@@ -222,7 +255,7 @@ export class SubmitInterceptor {
     if (!first.closest(selectors.join(','))) return;
     if (!event.isTrusted && first.closest(selectors.join(',')) === this.syntheticAction?.button) return;
 
-    const composer = this.adapter.getInputElement();
+    const composer = this.currentComposer();
     if (!composer) {
       // A send control was activated but no composer can be read. Holding the
       // click is the safe choice: the text cannot be reviewed.
@@ -236,7 +269,7 @@ export class SubmitInterceptor {
 
   private handleSubmit = (event: Event): void => {
     if (!this.enabled) return;
-    const composer = this.adapter.getInputElement();
+    const composer = this.currentComposer();
     const form = event.target as HTMLElement | null;
     if (!composer || !form || typeof form.contains !== 'function' || !form.contains(composer)) return;
     // A native submit caused synchronously by button.click() is trusted in Chromium.
@@ -416,8 +449,14 @@ export class SubmitInterceptor {
     this.syntheticKeys.add(keydown);
     this.syntheticAction = { composer };
     try {
-      composer.dispatchEvent(keydown);
+      const unhandled = composer.dispatchEvent(keydown);
       composer.dispatchEvent(new KeyboardEvent('keyup', init));
+      // A made-up key press does not type anything. If the page did not act on Enter in a field that was only
+      // taken as the message box on a guess, Enter meant a new line there, so put the new line in.
+      if (unhandled && composer === this.fallbackComposer && !this.adapter.getInputElement()) {
+        composer.focus();
+        document.execCommand?.('insertLineBreak');
+      }
     } finally {
       this.syntheticAction = null;
       this.finish();

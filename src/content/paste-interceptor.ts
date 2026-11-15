@@ -432,7 +432,7 @@ function composedTarget(event: ClipboardEvent): EventTarget | null {
  * `contenteditable` host for a node inside a rich editor. Insertion has to
  * address the host, not the paragraph the caret happened to be in.
  */
-function editableHostOf(target: EventTarget | null): HTMLElement | null {
+export function editableHostOf(target: EventTarget | null): HTMLElement | null {
   const element = target as HTMLElement | null;
   if (!element || typeof element.closest !== 'function') return null;
   if (element.tagName === 'TEXTAREA' || element.tagName === 'INPUT') return element;
@@ -454,7 +454,7 @@ function editableHostOf(target: EventTarget | null): HTMLElement | null {
  * Duck-typed rather than `instanceof`-checked so it also holds for elements
  * from another realm, matching `isTextFormControl`.
  */
-function isPlausibleComposerTarget(target: EventTarget | null): boolean {
+export function isPlausibleComposerTarget(target: EventTarget | null): boolean {
   const element = target as HTMLElement | null;
   if (!element || typeof element.closest !== 'function') return false;
   if (element.tagName === 'TEXTAREA') return true;

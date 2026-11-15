@@ -4,6 +4,12 @@ Public roadmap notes for PromptSkjold, roughly ordered by value. Nothing here is
 [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Verification still owed
+- [ ] **Check the 2026-11-15 changes by hand on the live sites:** the "message box taken on a guess" chip, a tilted photo and
+      a sideways phone photo of a letter (review shows the "could not be read clearly" note), the warning in an edit-message
+      box, and that the model and OCR still load with the stricter content security policy (the mock-page harness passes).
+- [ ] Measure the rotation retry on real photos: recall per turn, extra latency on a picture with text that cannot be read,
+      and whether a small tilt (under about 15 degrees) still reads poorly; deskew is not implemented.
+- [ ] Make the daily health check also fail when the page-load message-box self-test shows a site's selectors have stopped matching.
 - [ ] **Live-site checks.** Submit and paste interception, file attach, the review overlay, the status chip and the scanning
       indicator are covered by unit tests and a mock-page Playwright harness, but need regular manual checks on the real
       sites (ChatGPT, Claude, Gemini, Copilot; Copilot needs a sign-in and its selectors are unverified). Use dummy text only.
@@ -14,10 +20,9 @@ Public roadmap notes for PromptSkjold, roughly ordered by value. Nothing here is
 - [ ] **Browser latency on huge pastes** (measured so far in Node and headless Chromium, not on a real long paste).
 
 ## Detection
-- [ ] Danish phone, CPR and date edge cases: bare 8-digit phone only with a keyword on the same line; dot-separated CPR
-      (`120166.5152`) and bare 10-digit CPR without context are missed (no modulus-11 check, by decision); written dates
-      (`14. maj 1982`) are not flagged while `99/99/9999` is; no IPv6; Amex/14-digit cards and lowercase IBAN are not matched;
-      UK account numbers are not redacted.
+- [ ] Danish phone, CPR and date edge cases: bare 8-digit phone only with a keyword on the same line; bare 10-digit CPR
+      without context is missed (no modulus-11 check, by decision); Amex/14-digit cards and lowercase IBAN are not matched;
+      UK account numbers are not redacted. (Dot-separated CPR, written dates and IPv6 are done.)
 - [ ] Model limits listed in the model card and `docs/user/detected-categories-and-limitations.md`: speech-to-text and typo
       robustness, lowercase multi-part names, long compound job titles, salary and debt in tables, names used as brands.
 - [ ] Standalone postcode + city, passport/licence numbers without a label word, job titles outside the built-in list.
@@ -56,12 +61,12 @@ Public roadmap notes for PromptSkjold, roughly ordered by value. Nothing here is
 - [ ] Fonts: IBM Plex Sans/Serif and JetBrains Mono (OFL, bundled); see `docs/design/BRAND.md` for alternatives considered.
 
 ## Project and legal
-- [ ] Enable GitHub private vulnerability reporting on the public repository, then mention it in `SECURITY.md`.
 - [ ] Have `TERMS.md` reviewed (it is marked as an unreviewed draft).
 - [ ] Contact DFKI about this fork; the DFKI name and logo are not licensed for use with it (see `NOTICE`).
 - [ ] Rebrand leftovers: the Rust crate name `privacy-guardrail-wasm` and wasm file names (build plumbing), and
       "Privacy Guardrail" in some source-file header comments. `docs/legal/DFKI-TERMS-upstream.md` is kept as the upstream record.
-- [ ] Refresh `docs/user/` (written for the upstream project; parts, such as the WebGPU notes, are out of date).
+- [ ] Refresh `docs/user/` (written for the upstream project; parts, such as the WebGPU and "q4f16 / about 1 GB" notes in
+      `local-ai-explained.md`, `install-from-chrome-web-store.md` and `troubleshooting.md`, are out of date).
 - [ ] Independent code review, with a human look at the privacy boundary, the manifest and the build scripts.
 - [ ] Rust vs Python timing comparison of the pattern layer (optional).
 

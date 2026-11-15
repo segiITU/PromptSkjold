@@ -2,10 +2,15 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const {
+  checkBuiltPackage,
+  checkManifestCsp,
   checkPrivacyBoundary,
   scanPackageNames,
   scanRuntimeNetworkPrimitives,
 } = require('../../scripts/check-privacy-boundary');
+
+const STRICT_CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self' data: blob:";
+const manifestWith = (policy) => ({ content_security_policy: { extension_pages: policy } });
 
 function makeTempRepo(files) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pg-privacy-boundary-'));
@@ -30,6 +35,59 @@ function configureTransformersEnvironment(transformers, getExtensionUrl) {
   transformers.env.useFSCache = false;
 }
 `;
+
+describe('extension-page content security policy', () => {
+  test('the repository manifest keeps extension pages off the network', () => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'manifest.json'), 'utf8'));
+    expect(checkManifestCsp(manifest)).toEqual([]);
+  });
+
+  test('a policy without connect-src or default-src is rejected', () => {
+    const errors = checkManifestCsp(manifestWith("script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"));
+    expect(errors).toEqual([
+      expect.stringContaining('must set default-src'),
+      expect.stringContaining('must set connect-src'),
+    ]);
+  });
+
+  test('a remote host in any directive is rejected', () => {
+    expect(checkManifestCsp(manifestWith(`${STRICT_CSP} https://cdn.jsdelivr.net`))).toEqual(
+      expect.arrayContaining([expect.stringContaining('https://cdn.jsdelivr.net')]),
+    );
+    expect(checkManifestCsp(manifestWith(`${STRICT_CSP}; img-src https://tracker.example`))).toEqual([
+      expect.stringContaining('remote source in img-src'),
+    ]);
+  });
+
+  test('a missing policy is rejected', () => {
+    expect(checkManifestCsp({})).toEqual([expect.stringContaining('is missing')]);
+  });
+});
+
+describe('built package check', () => {
+  test('a host nobody has reviewed fails the check; reviewed hosts pass', () => {
+    const root = makeTempRepo({
+      'dist/manifest.json': JSON.stringify(manifestWith(STRICT_CSP)),
+      'dist/offscreen/offscreen.js': 'const fallback = "https://cdn.jsdelivr.net/npm/x/"; const ns = "http://www.w3.org/2000/svg";',
+      'dist/popup/popup.js': 'navigator.sendBeacon("https://collect.tracker.example/v1", data);',
+    });
+    const result = checkBuiltPackage(root);
+    expect(result.skipped).toBe(false);
+    expect(result.errors).toEqual([expect.stringContaining('"collect.tracker.example"')]);
+  });
+
+  test('a built manifest without the policy fails the check', () => {
+    const root = makeTempRepo({
+      'dist/manifest.json': JSON.stringify(manifestWith("script-src 'self'")),
+    });
+    expect(checkBuiltPackage(root).errors.length).toBeGreaterThan(0);
+  });
+
+  test('without a build there is nothing to check', () => {
+    const root = makeTempRepo({ 'package.json': '{}' });
+    expect(checkBuiltPackage(root)).toMatchObject({ skipped: true, errors: [] });
+  });
+});
 
 describe('privacy boundary check', () => {
   test('accepts the current repository privacy boundary', () => {

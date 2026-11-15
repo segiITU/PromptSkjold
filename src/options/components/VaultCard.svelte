@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Writable } from 'svelte/store';
 	import type { ReplacementModeSetting, Settings } from '../../shared/message-types';
-	import type { IdentityRecord } from '../../shared/identity-vault';
+	import { VAULT_RETENTION_DAYS, type IdentityRecord } from '../../shared/identity-vault';
 	import type { MessageKey } from '../../shared/i18n/da';
 	import { supportsSynthetic } from '../../shared/synthetic-pool';
 	import { intlLocale, tr as tx } from '../../shared/i18n/store';
@@ -94,6 +94,7 @@
 
 	<div class="pk-card-body">
 		<p class="pk-fine">{$tx('vlt.intro')}</p>
+		<p class="pk-fine">{$tx('vlt.retention', { n: VAULT_RETENTION_DAYS })}</p>
 
 		<div class="controls">
 			<div class="line">

@@ -37,9 +37,9 @@ upstream and what this fork changed. DFKI does not operate, review or endorse Pr
 | Own sites | fixed list in `manifest.json` | **User-added sites** (`src/shared/user-sites.ts`, `src/background/user-sites.ts`): the options card and popup button ask the browser for one origin at a time (`optional_host_permissions` `https://*/*`, plus `scripting` and `activeTab`); the service worker registers the content scripts (generic adapter). Removing a site unregisters it and returns the permission. No automatic discovery of unknown chatbots. |
 | Welcome guide | none | Three-slide guide opened once after a fresh install (`src/onboarding/`), Danish with an English switch. |
 | Copilot | none | Built-in site `copilot.microsoft.com` / `copilot.com` with a `CopilotAdapter` (unverified on the live site because it needs a sign-in). One-click suggestions for other sites in `src/shared/suggested-sites.ts`. |
-| UI and brand | DFKI branding | PromptSkjold name, icons, wordmark and bundled fonts, Danish-first interface with an English switch, category icons in the review. Design tokens in `src/shared/design/`, notes in `docs/design/BRAND.md`. |
+| UI and brand | DFKI branding (replaced) | PromptSkjold name, icons, wordmark and bundled fonts, Danish-first interface with an English switch, category icons in the review. Design tokens in `src/shared/design/`, notes in `docs/design/BRAND.md`. |
 | Privacy defaults | n/a | Debug logging and "remember across conversations" are off by default. The local correction log stores no text and is deleted after 30 days. The vault and the log are stored unencrypted in the browser profile (stated in `PRIVACY.md`). |
-| Hardening | n/a | Review-before-send cannot be bypassed by stale pastes or cancel; Office files with DTDs or entities are refused and unpacked sizes are limited; changed Office copies drop document properties, comments and tracked-deletion text; `eval` removed from the shipped bundle; release packaging refuses key and certificate files. |
+| Hardening | n/a | Content security policy for extension pages with `connect-src 'self' data: blob:`, checked in the built package by `npm run check:built-package`; vault edits only from the settings page and 90-day retention for unpinned entries; typed text is held even when the site adapter finds no message box; review-before-send cannot be bypassed by stale pastes or cancel; Office files with DTDs or entities are refused and unpacked sizes are limited; changed Office copies drop document properties, comments and tracked-deletion text; `eval` removed from the shipped bundle; release packaging refuses key and certificate files. |
 | Tests | upstream suite | Rust 143, Jest 1464 (123 suites), Playwright 50 (real Chromium with the built extension and mock chat pages, asserting what reaches the network). |
 
 ## Model
@@ -84,8 +84,8 @@ npx playwright test --config e2e/live/playwright.harness.config.ts submit-interc
 - Submit interception, file attach and Copilot are verified against **mock** pages and by hand on some sites; live selectors
   can break when a chat site changes its markup.
 - Enter is always treated as "send" (Ctrl+Enter-to-send users have Enter held).
-- Edit-message boxes and voice input are not intercepted. File types the extension cannot read pass unchecked with a notice.
-- Text in scanned images depends on OCR quality; rotated or tilted pictures can be read poorly.
+- Text typed in edit-message boxes is not held on send; a warning appears while you type if such a box holds personal data. Voice input is not intercepted. File types the extension cannot read pass unchecked with a notice.
+- Text in scanned images depends on OCR quality. Pictures are retried turned a quarter turn each way and upside down when the first read makes no sense; small tilts (deskew is not implemented), blur and handwriting can still be read poorly, and the review then says so.
 - The model is weakest on speech-to-text output, text with many typos, lowercase multi-part names, long job titles and names
   that are also brands. Names in other scripts (for example Arabic) are not covered by the vocabulary.
 - Public figures and placeholder emails can be flagged; the user dismisses them in the review.

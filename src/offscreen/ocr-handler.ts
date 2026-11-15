@@ -4,9 +4,10 @@ import { createOcrEngine, registerOcrEngine } from '../ocr/engine';
 import { openBundledPack } from '../ocr/asset-store';
 import { locateItems, scaleBox } from '../ocr/locate';
 import { extractPdfText } from '../ocr/pdf';
+import { readAnyRotation, unrotateBox, type OrientedRead } from '../ocr/orientation';
 import { prepareForOcr, rgbaToGray } from '../ocr/preprocess';
 import { TESSERACT_ENGINE_ID, TesseractEngine } from '../ocr/tesseract-engine';
-import type { GrayImage, OcrEngine } from '../ocr/types';
+import type { GrayImage, OcrEngine, OcrResult } from '../ocr/types';
 import type { DetectionOptions, OcrResultResponse, RedactPdfResponse } from '../shared/message-types';
 import { detectWithExternalNer } from './detection';
 import { openPdf } from './pdf-loader';
@@ -101,10 +102,25 @@ function empty(requestId: string, status: OcrResultResponse['payload']['status']
   };
 }
 
-async function readText(ocr: OcrEngine, gray: GrayImage, signal: AbortSignal) {
-  const { image, scale } = prepareForOcr(gray);
-  const result = await ocr.recognize(image, signal);
-  return { result, scale };
+/**
+ * Read a picture, turned if it has to be (see `readAnyRotation`). `scale` is how much the picture that was read
+ * was resized; boxes come back in that picture's pixels and are mapped to the original with `originalBox`.
+ */
+function readText(ocr: OcrEngine, gray: GrayImage, signal: AbortSignal): Promise<OrientedRead<{ result: OcrResult; scale: number }>> {
+  return readAnyRotation(gray, async (turned) => {
+    const { image, scale } = prepareForOcr(turned);
+    const result = await ocr.recognize(image, signal);
+    return { result, scale };
+  });
+}
+
+/** A box from a read, in the pixels of the picture as it was handed in. */
+function originalBox(
+  box: { x0: number; y0: number; x1: number; y1: number },
+  read: OrientedRead<{ scale: number }>,
+  gray: { width: number; height: number },
+) {
+  return unrotateBox(scaleBox(box, 1 / read.read.scale), read.turns, gray.width, gray.height);
 }
 
 async function runPdf(
@@ -124,9 +140,16 @@ async function runPdf(
   try {
     // Errors while reading come back as a reason rather than a dropped message.
     const ocr = await getEngine();
+    let unclearScans = 0;
     const extraction = await extractPdfText(
       doc,
-      ocr ? async (gray) => (await readText(ocr, gray, signal)).result.text : null,
+      ocr
+        ? async (gray) => {
+            const read = await readText(ocr, gray, signal);
+            if (read.unclear) unclearScans += 1;
+            return read.read.result.text;
+          }
+        : null,
       signal,
     );
     const { spans, nerCoverage } = extraction.text ? await detectWithExternalNer(extraction.text, config, signal) : { spans: [], nerCoverage: undefined };
@@ -146,6 +169,7 @@ async function runPdf(
           truncated: extraction.truncated,
           unreadScans: extraction.unreadScans,
           unreadReason: extraction.unreadReason,
+          unclearScans,
           pageCount: extraction.pageCount,
         },
       },
@@ -181,8 +205,8 @@ export async function runRedactPdf(
       items,
       ocr
         ? async (gray) => {
-            const { result, scale } = await readText(ocr, gray, signal);
-            return result.words.map((w) => ({ ...w, box: scaleBox(w.box, 1 / scale) }));
+            const read = await readText(ocr, gray, signal);
+            return read.read.result.words.map((w) => ({ ...w, box: originalBox(w.box, read, gray) }));
           }
         : null,
       signal,
@@ -223,7 +247,9 @@ export async function runOcr(
 
   try {
     const ocr = await getEngine();
-    const { result, scale } = await readText(ocr, rgbaToGray(image.data, image.width, image.height), signal);
+    const gray = rgbaToGray(image.data, image.width, image.height);
+    const read = await readText(ocr, gray, signal);
+    const { result } = read.read;
     const { spans, nerCoverage } = result.text
       ? await detectWithExternalNer(result.text, config, signal)
       : { spans: [], nerCoverage: undefined };
@@ -236,8 +262,9 @@ export async function runOcr(
         spans,
         nerCoverage,
         // Boxes are mapped back to the original image's pixels.
-        boxes: locateItems(result.words, spans.map((s) => s.text)).map((list) => list.map((b) => scaleBox(b, 1 / scale))),
+        boxes: locateItems(result.words, spans.map((s) => s.text)).map((list) => list.map((b) => originalBox(b, read, gray))),
         meanConfidence: result.meanConfidence,
+        unclear: read.unclear,
         ms: result.ms,
       },
     };

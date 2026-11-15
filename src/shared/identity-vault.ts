@@ -84,6 +84,23 @@ export interface IdentityVaultData {
 }
 
 const VAULT_STORAGE_KEY = 'pg_identity_vault';
+
+/**
+ * Entries the user has not pinned are removed this long after they were last used. The vault holds original
+ * values in plain text, so it should not keep them for longer than they are likely to be needed.
+ */
+export const VAULT_RETENTION_DAYS = 90;
+export const VAULT_RETENTION_MS = VAULT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+
+/**
+ * Remove unpinned entries last used more than {@link VAULT_RETENTION_MS} ago. Returns how many were removed.
+ * The counters stay, so a removed entry's placeholder number is never handed to another value.
+ */
+export function dropExpiredRecords(data: IdentityVaultData, now: number = Date.now()): number {
+  const before = data.records.length;
+  data.records = data.records.filter((record) => record.pinned || now - record.lastSeenAt <= VAULT_RETENTION_MS);
+  return before - data.records.length;
+}
 const CURRENT_SCHEMA_VERSION = 1;
 
 /** Fresh, empty vault state. */

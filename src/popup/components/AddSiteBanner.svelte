@@ -44,7 +44,7 @@
 	<section class="pk-banner" class:warn={status.state === 'error'}>
 		<p class="row">
 			<SiteStatusIcon state={status.state} />
-			<span>{status.state === 'pending' ? t.pending : status.state === 'active' ? t.active : status.reason ? t.errors[status.reason] : ''}</span>
+			<span>{status.state === 'pending' ? t.pending : status.state === 'active' ? (snapshot.verified?.[site.host] ? t.active : t.activeUnverified) : status.reason ? t.errors[status.reason] : ''}</span>
 		</p>
 		{#if status.state === 'error'}
 			<button type="button" class="pk-btn pk-btn-ink pk-btn-sm" onclick={() => addUserSite(site.host)}>{t.retry}</button>

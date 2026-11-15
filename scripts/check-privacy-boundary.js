@@ -150,6 +150,122 @@ function checkTransformersLocalOnlyConfig(rootDir) {
     .map((requirement) => `${file}: ${requirement.message}`);
 }
 
+/**
+ * What the extension-page content security policy must contain. The source scan above only reads `src/`;
+ * the libraries in the package (ONNX Runtime, transformers.js, tesseract.js, pdf.js) are not read by it and
+ * carry fallback addresses of their own. This policy is what makes the browser refuse a request to them:
+ * the offscreen document, popup and options page can only reach the extension's own files.
+ */
+const REQUIRED_CSP_DIRECTIVES = {
+  'default-src': ["'self'"],
+  'connect-src': ["'self'", 'data:', 'blob:'],
+};
+
+function parseCsp(policy) {
+  const directives = {};
+  for (const part of String(policy || '').split(';')) {
+    const [name, ...values] = part.trim().split(/\s+/).filter(Boolean);
+    if (name) directives[name.toLowerCase()] = values;
+  }
+  return directives;
+}
+
+function checkManifestCsp(manifest) {
+  const policy = manifest && manifest.content_security_policy && manifest.content_security_policy.extension_pages;
+  if (typeof policy !== 'string') return ['manifest.json: content_security_policy.extension_pages is missing.'];
+  const errors = [];
+  const directives = parseCsp(policy);
+  for (const [name, expected] of Object.entries(REQUIRED_CSP_DIRECTIVES)) {
+    const actual = directives[name];
+    if (!actual) {
+      errors.push(`manifest.json: the extension-page CSP must set ${name}.`);
+      continue;
+    }
+    const extra = actual.filter((value) => !expected.includes(value));
+    if (extra.length > 0) {
+      errors.push(`manifest.json: the extension-page CSP allows ${extra.join(' ')} in ${name}; only ${expected.join(' ')} may be listed.`);
+    }
+  }
+  for (const [name, values] of Object.entries(directives)) {
+    const remote = values.filter((value) => /^(https?:|wss?:|\*)/i.test(value));
+    if (remote.length > 0) errors.push(`manifest.json: the extension-page CSP names a remote source in ${name}: ${remote.join(' ')}.`);
+  }
+  return errors;
+}
+
+/**
+ * Hosts whose addresses appear in the built package, each with the reason it is harmless. A host that is not
+ * listed fails the check, so a new dependency or a changed fallback address has to be looked at by a person.
+ */
+const REVIEWED_PACKAGE_HOSTS = {
+  'chat.openai.com': 'protected site (match pattern)',
+  'chatgpt.com': 'protected site (match pattern)',
+  'claude.ai': 'protected site (match pattern)',
+  'gemini.google.com': 'protected site (match pattern)',
+  'copilot.microsoft.com': 'protected site (match pattern)',
+  'copilot.com': 'protected site (match pattern)',
+  'cdn.jsdelivr.net': 'fallback address inside onnxruntime-web and tesseract.js; the paths are set to packaged files and connect-src/script-src refuse it',
+  'huggingface.co': 'default model host inside transformers.js; remote models are switched off and connect-src refuses it',
+  'github.com': 'links the user can open, and addresses in library comments and error texts',
+  'gist.github.com': 'address in a library comment',
+  'raw.githubusercontent.com': 'address in a library comment',
+  'ermias.ai': 'publisher link the user can open',
+  'svelte.dev': 'addresses in Svelte error and warning texts',
+  'developer.mozilla.org': 'address in a library comment or error text',
+  'web.dev': 'address in a library comment or error text',
+  'www.w3.org': 'XML and SVG namespace names',
+  'schemas.openxmlformats.org': 'Office file namespace names',
+  'schemas.microsoft.com': 'Office file namespace names',
+  'purl.org': 'Office file namespace names',
+  'portal.example': 'placeholder address in an example text',
+  'www.xfa.org': 'PDF form namespace name inside pdf.js',
+  'ns.adobe.com': 'PDF metadata namespace name inside pdf.js',
+};
+
+const PACKAGE_TEXT_FILE = /\.(js|mjs|html|css|json)$/;
+const PACKAGE_URL = /\b(?:https?|wss?):\/\/([a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,})(?=[/:"'`\s\\)?#]|$)/gi;
+
+function walkAll(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walkAll(full, out);
+    else out.push(full);
+  }
+  return out;
+}
+
+/** Hosts named in the text files of the built package, with one file each as an example. */
+function scanPackageHosts(distDir) {
+  const hosts = new Map();
+  for (const file of walkAll(distDir)) {
+    if (!PACKAGE_TEXT_FILE.test(file)) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    for (const match of text.matchAll(PACKAGE_URL)) {
+      const host = match[1].toLowerCase();
+      if (!hosts.has(host)) hosts.set(host, posixPath(path.relative(distDir, file)));
+    }
+  }
+  return hosts;
+}
+
+/**
+ * Check the built package: its manifest carries the required CSP, and no file names a host nobody has
+ * reviewed. Returns `{ errors, skipped }`; skipped is true when there is no build to look at.
+ */
+function checkBuiltPackage(rootDir = process.cwd()) {
+  const distDir = path.join(rootDir, 'dist');
+  const manifestPath = path.join(distDir, 'manifest.json');
+  if (!fs.existsSync(manifestPath)) return { errors: [], skipped: true, hosts: [] };
+  const errors = checkManifestCsp(JSON.parse(fs.readFileSync(manifestPath, 'utf8'))).map((error) => `dist/${error}`);
+  const hosts = scanPackageHosts(distDir);
+  for (const [host, file] of hosts) {
+    if (!Object.prototype.hasOwnProperty.call(REVIEWED_PACKAGE_HOSTS, host)) {
+      errors.push(`dist/${file} names the host "${host}", which is not in the reviewed list (scripts/check-privacy-boundary.js).`);
+    }
+  }
+  return { errors, skipped: false, hosts: [...hosts.keys()].sort() };
+}
+
 function checkPrivacyBoundary(rootDir = process.cwd()) {
   const packageJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
   const runtimeFindings = scanRuntimeNetworkPrimitives(rootDir);
@@ -157,6 +273,11 @@ function checkPrivacyBoundary(rootDir = process.cwd()) {
   const forbiddenPackages = scanPackageNames(packageJson);
   const transformerConfigErrors = checkTransformersLocalOnlyConfig(rootDir);
   const errors = [];
+
+  const manifestPath = path.join(rootDir, 'manifest.json');
+  if (fs.existsSync(manifestPath)) {
+    errors.push(...checkManifestCsp(JSON.parse(fs.readFileSync(manifestPath, 'utf8'))));
+  }
 
   for (const finding of unapprovedRuntimeFindings) {
     errors.push(`${finding.file}:${finding.line} uses ${finding.id}: ${finding.lineText}`);
@@ -181,7 +302,23 @@ function checkPrivacyBoundary(rootDir = process.cwd()) {
   };
 }
 
-function main() {
+function main(argv = process.argv.slice(2)) {
+  if (argv.includes('--dist')) {
+    const built = checkBuiltPackage();
+    if (built.skipped) {
+      console.error('Built-package check failed: there is no dist/manifest.json. Run npm run build:ext first.');
+      process.exitCode = 1;
+      return;
+    }
+    if (built.errors.length > 0) {
+      console.error(['Built-package check failed:', ...built.errors.map((error) => `- ${error}`)].join('\n'));
+      process.exitCode = 1;
+      return;
+    }
+    console.log(`Built-package check passed (${built.hosts.length} reviewed hosts named in dist/, CSP in place).`);
+    return;
+  }
+
   const result = checkPrivacyBoundary();
   if (result.errors.length > 0) {
     console.error(['Privacy boundary check failed:', ...result.errors.map((error) => `- ${error}`)].join('\n'));
@@ -205,6 +342,11 @@ if (require.main === module) {
 }
 
 module.exports = {
+  REQUIRED_CSP_DIRECTIVES,
+  REVIEWED_PACKAGE_HOSTS,
+  checkBuiltPackage,
+  checkManifestCsp,
+  scanPackageHosts,
   ALLOWED_RUNTIME_FINDINGS,
   FORBIDDEN_PACKAGE_NAME_PATTERNS,
   checkPrivacyBoundary,

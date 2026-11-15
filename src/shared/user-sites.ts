@@ -10,6 +10,12 @@ import { DEFAULT_CURATED_URLS } from './constants';
  */
 export const USER_SITES_KEY = 'pg_user_sites';
 export const USER_SITE_STATUS_KEY = 'pg_user_site_status';
+/**
+ * Sites where a check has actually run: `host -> time of the first check`. Written by the content script on
+ * the site. "Set up" only says the scripts were registered; this says the message box was found and a text
+ * was read, which is what the user needs to know about a site nobody has tested.
+ */
+export const USER_SITE_VERIFIED_KEY = 'pg_user_site_verified';
 
 /** A pending site that still has no permission after this long counts as refused. */
 export const PENDING_GRACE_MS = 5 * 60 * 1000;
@@ -46,6 +52,10 @@ const SUFFIX_LABELS = new Set(['co', 'com', 'org', 'net', 'gov', 'edu', 'ac', 'o
 const SHARED_HOSTING_SUFFIXES = new Set([
   'github.io', 'pages.dev', 'workers.dev', 'vercel.app', 'netlify.app', 'herokuapp.com', 'blogspot.com',
   'web.app', 'firebaseapp.com', 'appspot.com', 'onrender.com', 'azurewebsites.net', 'glitch.me', 'wixsite.com',
+  'amazonaws.com', 'cloudfront.net', 'azurestaticapps.net', 'windows.net', 'sharepoint.com', 'googleusercontent.com',
+  'hf.space', 'streamlit.app', 'replit.app', 'repl.co', 'lovable.app', 'fly.dev', 'railway.app', 'ngrok.io',
+  'ngrok-free.app', 'gitlab.io', 'surge.sh', 'deno.dev', 'myshopify.com', 'wordpress.com', 'weebly.com',
+  'squarespace.com', 'webflow.io', 'framer.app', 'bubbleapps.io', 'notion.site', 'cloudflareaccess.com',
 ]);
 
 const LABEL =/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)$/;
@@ -227,6 +237,19 @@ export async function addUserSite(host: string): Promise<{ granted: boolean }> {
   return { granted };
 }
 
+export async function loadUserSiteVerified(): Promise<Record<string, number>> {
+  const result = await chrome.storage.local.get(USER_SITE_VERIFIED_KEY);
+  const raw = result[USER_SITE_VERIFIED_KEY];
+  return raw && typeof raw === 'object' ? (raw as Record<string, number>) : {};
+}
+
+/** Record that a check has run on a site the user added. Does nothing for a site already recorded. */
+export async function markUserSiteVerified(host: string, now: number = Date.now()): Promise<void> {
+  const verified = await loadUserSiteVerified();
+  if (verified[host]) return;
+  await chrome.storage.local.set({ [USER_SITE_VERIFIED_KEY]: { ...verified, [host]: now } });
+}
+
 /** Remove a site; the service worker drops its scripts and revokes the permission. */
 export async function removeUserSite(host: string): Promise<void> {
   const sites = await loadUserSites();
@@ -234,20 +257,27 @@ export async function removeUserSite(host: string): Promise<void> {
   const statuses = await loadUserSiteStatuses();
   delete statuses[host];
   await saveUserSiteStatuses(statuses);
+  const verified = await loadUserSiteVerified();
+  if (verified[host]) {
+    delete verified[host];
+    await chrome.storage.local.set({ [USER_SITE_VERIFIED_KEY]: verified });
+  }
 }
 
 export interface UserSitesSnapshot {
   sites: UserSite[];
   statuses: UserSiteStatusMap;
+  /** Sites where a check has actually run (see {@link USER_SITE_VERIFIED_KEY}). */
+  verified?: Record<string, number>;
 }
 
 /** Call `onChange` now and whenever the list or status changes. Returns the unsubscribe. */
 export function watchUserSites(onChange: (snapshot: UserSitesSnapshot) => void): () => void {
   const read = async (): Promise<void> => {
-    onChange({ sites: await loadUserSites(), statuses: await loadUserSiteStatuses() });
+    onChange({ sites: await loadUserSites(), statuses: await loadUserSiteStatuses(), verified: await loadUserSiteVerified() });
   };
   const listener = (changes: Record<string, unknown>, area: string): void => {
-    if (area === 'local' && (USER_SITES_KEY in changes || USER_SITE_STATUS_KEY in changes)) void read();
+    if (area === 'local' && (USER_SITES_KEY in changes || USER_SITE_STATUS_KEY in changes || USER_SITE_VERIFIED_KEY in changes)) void read();
   };
   chrome.storage.onChanged.addListener(listener);
   void read();

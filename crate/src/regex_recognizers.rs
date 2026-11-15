@@ -45,9 +45,9 @@ static PHONE_RE: LazyLock<Regex> = LazyLock::new(|| {
 
 static SSN_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b\d{3}-\d{2}-\d{4}\b").unwrap());
 
-// Danish CPR (DDMMYY-SSSS): separator required; the bare form needs context.
+// Danish CPR (DDMMYY-SSSS): separator required (dash, space or dot); the bare form needs context.
 static CPR_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\b(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])\d{2}[ \t\x{a0}\-]\d{4}\b").unwrap()
+    Regex::new(r"\b(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])\d{2}[ \t\x{a0}\-.]\d{4}\b").unwrap()
 });
 
 static CPR_BARE_RE: LazyLock<Regex> = LazyLock::new(|| {
@@ -88,6 +88,20 @@ static IP_RE: LazyLock<Regex> = LazyLock::new(|| {
         .unwrap()
 });
 
+// IPv6: the full eight groups, or a form shortened with "::" (fe80::1, 2001:db8::8a2e:370:7334).
+// `checksum::validate_ip_value` then asks for a digit and at least two groups, so "f64::MAX" and
+// "abc::def" in program code are not taken for addresses.
+static IPV6_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"(?i)(?:",
+        r"\b(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}\b",
+        r"|\b(?:[0-9a-f]{1,4}:){1,7}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,5}\b)?",
+        r"|::(?:[0-9a-f]{1,4}:){1,5}[0-9a-f]{1,4}\b",
+        r")"
+    ))
+    .unwrap()
+});
+
 static IBAN_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\b[A-Z]{2}\d{2}[ \t\x{a0}]?[\dA-Z]{4}[ \t\x{a0}]?(?:[\dA-Z]{4}[ \t\x{a0}]?){1,7}[\dA-Z]{1,4}\b")
         .unwrap()
@@ -101,6 +115,8 @@ static DATE_RE: LazyLock<Regex> = LazyLock::new(|| {
         r"|\b\d{4}[/\-.]\d{1,2}[/\-.]\d{1,2}\b",
         // Month DD, YYYY
         r"|\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)[ \t]+\d{1,2},?[ \t]+\d{4}\b",
+        // Day first with the month written out, Danish or English: 14. maj 1982, 3 okt. 2024, 14 May 1982
+        r"|\b\d{1,2}\.?[ \t]+(?i:jan(?:\.|uar|uary)?|feb(?:\.|ruar|ruary)?|mar(?:\.|ts|ch)?|apr(?:\.|il)?|ma[jy]|jun(?:\.|i|e)?|jul(?:\.|i|y)?|aug(?:\.|ust)?|sep(?:\.|t\.?|tember)?|o[kc]t(?:\.|ober)?|nov(?:\.|ember)?|dec(?:\.|ember)?),?[ \t]+\d{4}\b",
         r")"
     ))
     .unwrap()
@@ -569,6 +585,11 @@ const RECOGNIZERS: &[Recognizer] = &[
     },
     Recognizer {
         pattern: &IP_RE,
+        entity_type: EntityType::IpAddress,
+        base_score: 0.85,
+    },
+    Recognizer {
+        pattern: &IPV6_RE,
         entity_type: EntityType::IpAddress,
         base_score: 0.85,
     },
@@ -1047,6 +1068,60 @@ mod tests {
             .collect();
         assert_eq!(ips.len(), 1);
         assert_eq!(ips[0].text, "192.168.1.1");
+    }
+
+    fn texts_of(text: &str, entity_type: EntityType) -> Vec<String> {
+        detect_regex(text)
+            .into_iter()
+            .filter(|s| s.entity_type == entity_type && crate::checksum::validate(s))
+            .map(|s| s.text)
+            .collect()
+    }
+
+    #[test]
+    fn test_ipv6_addresses() {
+        for (text, want) in [
+            ("Serveren svarer på 2001:0db8:85a3:0000:0000:8a2e:0370:7334 i dag", "2001:0db8:85a3:0000:0000:8a2e:0370:7334"),
+            ("link-local fe80::1 er sat", "fe80::1"),
+            ("adressen 2001:db8::8a2e:370:7334 bruges", "2001:db8::8a2e:370:7334"),
+            ("prefix 2001:db8:: er reserveret", "2001:db8::"),
+        ] {
+            assert_eq!(texts_of(text, EntityType::IpAddress), vec![want.to_string()], "{text}");
+        }
+    }
+
+    #[test]
+    fn test_ipv6_lookalikes_in_code_and_times_are_not_addresses() {
+        for text in [
+            "let x = f64::MAX;",
+            "use abc::def;",
+            "kl. 12:30:45 i dag",
+            "MAC aa:bb:cc:dd:ee:ff",
+            "std::string navn",
+        ] {
+            assert!(texts_of(text, EntityType::IpAddress).is_empty(), "{text}");
+        }
+    }
+
+    #[test]
+    fn test_cpr_with_dot_separator() {
+        assert_eq!(texts_of("CPR 120166.5152 er oplyst", EntityType::Cpr), vec!["120166.5152".to_string()]);
+        // Not a calendar date, so not a CPR number.
+        assert!(texts_of("beløb 451366.5152 kr", EntityType::Cpr).is_empty());
+    }
+
+    #[test]
+    fn test_written_dates_danish_and_english() {
+        for (text, want) in [
+            ("mødet den 14. maj 1982 blev aflyst", "14. maj 1982"),
+            ("frist 3 okt. 2024 kl. 12", "3 okt. 2024"),
+            ("signed 14 May 1982 in Odense", "14 May 1982"),
+            ("den 1. september 2023", "1. september 2023"),
+        ] {
+            assert_eq!(texts_of(text, EntityType::Date), vec![want.to_string()], "{text}");
+        }
+        // A number followed by an ordinary word and a year is not a date.
+        assert!(texts_of("12 mand 2024 blev sendt", EntityType::Date).is_empty());
     }
 
     #[test]

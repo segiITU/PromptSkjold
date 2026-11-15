@@ -103,7 +103,8 @@ test('adding a site in the options page shows a spinner, then a green check', as
   await card.locator('form').getByRole('button', { name: 'Tilføj' }).click();
 
   const row = card.locator('.sites li', { hasText: 'chat.dk' }).filter({ hasNotText: 'Indbygget' });
-  await expect(row).toContainText('PromptSkjold er aktiv på siden', { timeout: 15_000 });
+  // Set up, but nothing has been checked on the site yet.
+  await expect(row).toContainText('endnu ikke afprøvet', { timeout: 15_000 });
   await expect(row.getByRole('img', { name: 'OK' })).toBeVisible();
   expect(await statusOf('chat.dk')).toEqual({ state: 'active' });
   await options.close();
@@ -120,6 +121,17 @@ test('an added site is protected: PII is held and nothing is sent', async () => 
   await page.waitForTimeout(500);
   expect(sent).toEqual([]);
   await page.close();
+
+  // The check that just ran is the proof the generic adaptation works on this site.
+  await expect.poll(async () => harness.serviceWorker.evaluate(async () => {
+    const stored = await chrome.storage.local.get('pg_user_site_verified');
+    return Object.keys(stored.pg_user_site_verified ?? {});
+  })).toContain('chat.dk');
+  const options = await harness.context.newPage();
+  await options.goto(`chrome-extension://${harness.extensionId}/options/options.html`);
+  const row = options.locator('#sites-section .sites li', { hasText: 'chat.dk' }).filter({ hasNotText: 'Indbygget' });
+  await expect(row).toContainText('PromptSkjold er aktiv på siden');
+  await options.close();
 });
 
 test('removing the site stops the protection again', async () => {

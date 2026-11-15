@@ -42,6 +42,8 @@ export interface ImageReviewArgs {
   boxes: ScanPayload['boxes'];
   /** Findings in the file name (positions in the name without its extension). */
   nameSpans: PiiSpan[];
+  /** What could not be checked in the picture (for example text that was too unclear to read). */
+  notes: string[];
   position: { index: number; total: number };
 }
 
@@ -115,6 +117,18 @@ export function pdfNotes(pdf: ScanPayload['pdf']): string[] {
     notes.push(`${pdf.unreadScans} scanned page${pdf.unreadScans === 1 ? ' was' : 's were'} not read: ${why}.`);
   }
   if (pdf.truncated) notes.push(`Only the first ${pdf.pages.length} pages were checked.`);
+  return notes;
+}
+
+/**
+ * Notes for a picture or scanned page whose text was seen but mostly not read (tilted, blurred, handwritten).
+ * Without this such a file would pass as "nothing found" although nothing was really checked.
+ */
+export function unclearNotes(result: Pick<ScanPayload, 'unclear' | 'pdf'>): string[] {
+  const notes: string[] = [];
+  if (result.unclear) notes.push(t('file.unclearImage'));
+  const pages = result.pdf?.unclearScans ?? 0;
+  if (pages > 0) notes.push(t('file.unclearPages', { n: pages }));
   return notes;
 }
 
@@ -269,7 +283,7 @@ export class AttachmentInterceptor {
       const why = result.message ? ` (${result.message})` : '';
       return this.askAbout(file, `the text in it could not be read${why}.`);
     }
-    const notes = [...pdfNotes(result.pdf), ...coverageNotes(result.nerCoverage)];
+    const notes = [...pdfNotes(result.pdf), ...unclearNotes(result), ...coverageNotes(result.nerCoverage)];
     const nameSpans = await this.scanNameSafely(file);
     if (result.spans.length === 0 && nameSpans.length === 0) {
       // Nothing found, but if part of the file could not be read the user should hear about it.
@@ -303,6 +317,7 @@ export class AttachmentInterceptor {
       spans: result.spans,
       boxes: result.boxes,
       nameSpans,
+      notes,
       position,
     });
   }

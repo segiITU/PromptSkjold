@@ -53,6 +53,8 @@ export const daInpage = {
 
   'chip.expand': 'Vis status',
   'chip.minimize': 'Skjul status',
+  'chip.offTitle': 'PromptSkjold er slået fra på denne side',
+  'chip.offDetail': 'Udvidelsen kunne ikke starte her, så tekst og filer på siden bliver ikke tjekket. Genindlæs siden for at prøve igen.',
   'chip.composerTitle': 'Beskedfeltet blev ikke genkendt',
   'chip.composerDetail':
     'PromptSkjold kan ikke finde sidens beskedfelt, så tekst her bliver ikke gennemgået, og gennemgået tekst bliver måske ikke sat ind. Genindlæs siden. Hjælper det ikke, er siden ændret, og udvidelsen skal opdateres.',
@@ -76,6 +78,8 @@ export const daInpage = {
   'scan.partialCoverage': 'Lokal AI har ikke læst hele teksten. Navne, adresser og andre personoplysninger kan være overset. Mønstertjek har dækket hele teksten.',
   'review.changed': 'Tjekket blev stoppet, fordi siden eller inputtet ændrede sig. Start tjekket igen.',
   'file.tooLarge': 'Filen er for stor til at tjekke her.',
+  'file.unclearImage': 'Teksten i billedet kunne ikke læses tydeligt (det kan være skævt, uskarpt eller håndskrevet). Personoplysninger i det kan være overset.',
+  'file.unclearPages': 'Teksten på {n} scannede side(r) kunne ikke læses tydeligt. Personoplysninger dér kan være overset.',
   'office.notice': 'Excel- og PowerPoint-filer tjekkes ikke.',
   'office.turnOn': 'Slå til',
   'office.enabled': 'Slået til. Gælder, næste gang du vedhæfter en fil.',
@@ -108,6 +112,8 @@ export const daInpage = {
   'ind.error': '⚠ Fejl i PromptSkjold: {msg}',
   'ind.canceled': 'Tjek afbrudt',
   'ind.canceledNotSent': 'Tjek afbrudt. Beskeden blev ikke sendt',
+  'ind.uncheckedField.one': '⚠ 1 mulig personoplysning i dette felt. Tekst skrevet her bliver ikke tjekket, når den sendes',
+  'ind.uncheckedField.other': '⚠ {n} mulige personoplysninger i dette felt. Tekst skrevet her bliver ikke tjekket, når den sendes',
   'ind.held': '⚠ Beskeden blev holdt tilbage. Beskedfeltet kunne ikke læses til tjek',
   'ind.noComposer': '⚠ PromptSkjold kunne ikke finde sidens beskedfelt',
   'ind.offForPage': '⚠ PromptSkjold er slået fra på denne side. Genindlæs for at prøve igen',

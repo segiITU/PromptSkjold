@@ -54,6 +54,8 @@ export const enInpage: Record<keyof typeof daInpage, string> = {
 
   'chip.expand': 'Expand status',
   'chip.minimize': 'Minimize status',
+  'chip.offTitle': 'PromptSkjold is off on this page',
+  'chip.offDetail': 'The extension could not start here, so text and files on this page are not checked. Reload the page to try again.',
   'chip.composerTitle': 'Message box not recognized',
   'chip.composerDetail':
     'PromptSkjold cannot find this page’s message box, so text here is not reviewed and reviewed text may not be inserted. Reload the page — if that does not help, the site has changed and the extension needs an update.',
@@ -77,6 +79,8 @@ export const enInpage: Record<keyof typeof daInpage, string> = {
   'scan.partialCoverage': 'Local AI did not check all of this text. Names, addresses and other personal data may have been missed. Pattern checks covered the full text.',
   'review.changed': 'Review stopped because the page or input changed. Start the review again.',
   'file.tooLarge': 'The file is too large to check here.',
+  'file.unclearImage': 'The text in the picture could not be read clearly (it may be tilted, blurred or handwritten). Personal data in it may have been missed.',
+  'file.unclearPages': 'The text on {n} scanned page(s) could not be read clearly. Personal data there may have been missed.',
   'office.notice': 'Excel and PowerPoint files are not checked.',
   'office.turnOn': 'Turn on',
   'office.enabled': 'Turned on. Applies the next time you attach a file.',
@@ -109,6 +113,8 @@ export const enInpage: Record<keyof typeof daInpage, string> = {
   'ind.error': '⚠ PromptSkjold error: {msg}',
   'ind.canceled': 'Detection canceled',
   'ind.canceledNotSent': 'Scan canceled — message not sent',
+  'ind.uncheckedField.one': '⚠ 1 possible personal-data item in this box. Text typed here is not checked when it is sent',
+  'ind.uncheckedField.other': '⚠ {n} possible personal-data items in this box. Text typed here is not checked when it is sent',
   'ind.held': '⚠ Message held — could not read the message box to scan it',
   'ind.noComposer': '⚠ PromptSkjold could not find this page’s message box',
   'ind.offForPage': '⚠ PromptSkjold is off for this page — reload to retry',

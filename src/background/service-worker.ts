@@ -26,7 +26,8 @@ import { DEFAULT_SETTINGS, LOCAL_AI_ACTIVITY_WINDOW_MS } from "../shared/constan
 import { shouldAutoWarmLocalAi } from "../shared/local-ai-warmup-gate";
 import { sendOffscreenRequest } from "../shared/offscreen-protocol";
 import { detectionFailed, requirePiiResult } from "../shared/detection-result";
-import { handleVaultMessage } from './vault-operations';
+import { handleVaultMessage, purgeExpiredVaultRecords } from './vault-operations';
+import { isOwnOptionsUrl } from './options-url';
 import {
   buildSystemCheckResult,
   loadSystemCheckResult,
@@ -652,6 +653,12 @@ async function handleMessage(
 
     case "OPEN_OPTIONS_PAGE": {
       const req = message as OpenOptionsPageRequest;
+      // Content scripts ask for this, and they run inside pages the extension does not control.
+      // Only the extension's own options page may be opened on their word.
+      if (!isOwnOptionsUrl(req.payload?.url)) {
+        sendResponse({ error: "Only the options page can be opened." });
+        break;
+      }
       await chrome.tabs.create({ url: req.payload.url });
       sendResponse({ ok: true });
       break;
@@ -794,6 +801,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   await removeLegacyDownloadedPack(TESSERACT_ENGINE_ID).catch(() => undefined);
   await syncUserSites();
   await purgeExpiredFeedback().catch(() => undefined);
+  await purgeExpiredVaultRecords().catch(() => undefined);
   // A short welcome guide, only after a fresh install and only once.
   await openOnboardingOnInstall(details?.reason).catch(() => undefined);
 
@@ -802,6 +810,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 
 chrome.runtime.onStartup.addListener(() => {
   void purgeExpiredFeedback().catch(() => undefined);
+  void purgeExpiredVaultRecords().catch(() => undefined);
   void syncUserSites();
   void updateActiveTabIcon();
 });

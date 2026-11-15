@@ -50,7 +50,7 @@ When file review is turned on (options, "Check images and PDFs"), these limits a
 
 Other things to know:
 
-- OCR reads Danish and English. It is good on clean scans and screenshots, and weak on photos, handwriting, curved or rotated pages, and very small text. A misread word can hide an identifier from detection (for example `Anszttelsesnr: 004582`).
+- OCR reads Danish and English. It is good on clean scans and screenshots, and weak on photos, handwriting, curved pages, small tilts and very small text. A picture or scanned page that is turned a quarter turn or upside down is read again in the other directions. When the text still cannot be read clearly, the review or the question before attaching says so, because personal data in it may have been missed. A misread word can hide an identifier from detection (for example `Anszttelsesnr: 004582`).
 - Faces, signatures, fingerprints and logos in images are not detected.
 - Blacked-out images and PDFs hide only what was found and located. A found item that OCR could not locate on the page is reported in the review and would stay visible. Check the preview.
   - Matching tolerates the usual OCR slips: `I`/`l`/`1`, `O`/`0` and a lost or swapped `æ`, `ø` or `å` count as the same character, and a name, address or email that is one character off is still found. Numbers (CPR, phone, account) must match exactly, so a number OCR misread stays reported rather than guessed.
@@ -60,6 +60,8 @@ Other things to know:
 - Detection in a file has the same limits as detection in pasted text.
 
 ## Known Limits
+
+- Send is held for the site's message box. Text typed in another box (for example the box that opens when you edit an earlier message) is not held; PromptSkjold warns while you type if such a box holds personal data.
 
 - Detection can miss sensitive content.
 - Detection can flag text that is not sensitive in context.

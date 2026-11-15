@@ -69,6 +69,7 @@ export const enOptions: Record<keyof typeof daOptions, string> = {
   'vlt.hint': 'Kept across conversations and chatbots',
   'vlt.intro':
     'Each person or detail PromptSkjold finds is stored once and reused everywhere. Choose Made-up to swap placeholders like [PERSON_1] for believable but invented values like Jordan Park. That often gives better answers from the chatbot. Pin an entry to lock its replacement.',
+  'vlt.retention': 'Entries you have not pinned are removed {n} days after they were last used. Pin an entry to keep it.',
   'vlt.enable': 'Remember across conversations',
   'vlt.defaultMode': 'Default mode',
   'vlt.modeAria': 'Default for replacement',

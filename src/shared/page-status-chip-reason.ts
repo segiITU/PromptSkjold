@@ -3,6 +3,7 @@ import { t } from './i18n/core';
 import type { NerStatus, SystemCompatibilityStatus } from './message-types';
 
 export type ChipReason =
+  | 'protection-off'
   | 'composer-not-found'
   | 'low-memory-protection'
   | 'enabled-despite-low-memory'
@@ -26,6 +27,8 @@ export interface ChipReasonInputs {
    * failure is what keeps it meaning one.
    */
   composerMissing?: boolean;
+  /** True when the extension could not start on this page, so nothing here is checked until it is reloaded. */
+  protectionOff?: boolean;
 }
 
 /**
@@ -38,7 +41,11 @@ export function deriveChipReason({
   status,
   nerStatus,
   composerMissing,
+  protectionOff,
 }: ChipReasonInputs): ChipReason | null {
+  // Nothing on the page is checked at all; no other state matters next to that.
+  if (protectionOff) return 'protection-off';
+
   // Outranks every reason below, and is reported even when no system status
   // has arrived. Those describe detection running in a reduced mode; this one
   // means the extension is not attached to the page at all, so nothing was
@@ -96,6 +103,8 @@ export function chipReasonMessageForStatus(
 
 export function chipReasonMessage(reason: ChipReason): ChipMessage {
   switch (reason) {
+    case 'protection-off':
+      return { title: t('chip.offTitle'), detail: t('chip.offDetail') };
     case 'composer-not-found':
       return { title: t('chip.composerTitle'), detail: t('chip.composerDetail') };
     case 'pattern-only':

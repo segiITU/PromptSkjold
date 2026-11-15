@@ -14,6 +14,13 @@ The check is CI-safe and does not require prepared model assets. It verifies tha
 - `package.json` dependencies are scanned for common analytics, telemetry, and crash-reporting packages.
 - Transformers.js runtime configuration is checked so remote model loading stays disabled and packaged extension assets remain the model/runtime source.
 
+## Built Package And Content Security Policy
+
+The source scan only reads `src/`. The libraries in the package (ONNX Runtime, transformers.js, tesseract.js, pdf.js) carry fallback addresses of their own (`cdn.jsdelivr.net`, `huggingface.co`) that are overridden by configuration. Two things stop a missed setting from becoming a request:
+
+- `manifest.json` sets `default-src 'self'` and `connect-src 'self' data: blob:` for extension pages, so the browser itself refuses any other address. `worker-src` is left unset on purpose: Chrome refuses a `blob:` source there and the extension does not start.
+- `npm run check:built-package` (run by `validate:ci` and `validate:release-strict`, after the build) checks that `dist/manifest.json` carries the policy and lists every host named in the text files of `dist/`. A host that is not in the reviewed list in `scripts/check-privacy-boundary.js` fails the check, so a new dependency or a changed fallback address has to be looked at by a person.
+
 ## Approved Runtime Network Primitive
 
 There are two approved runtime network primitives. The first is the `fetch(url, { method: 'HEAD' })` probe in `src/offscreen/ner-provider.ts`.

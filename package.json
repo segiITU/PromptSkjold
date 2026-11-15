@@ -44,6 +44,7 @@
     "check:svelte": "svelte-check --tsconfig ./tsconfig.svelte.json",
     "check:permissions": "node scripts/check-extension-permissions.js",
     "check:privacy-boundary": "node scripts/check-privacy-boundary.js",
+    "check:built-package": "node scripts/check-privacy-boundary.js --dist",
     "benchmark:openpii": "node scripts/run-openpii-benchmark.js",
     "benchmark:openpii:download": "node scripts/download-openpii-dataset.js",
     "benchmark:openpii:build": "node scripts/build-openpii-corpus.js",

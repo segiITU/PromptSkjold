@@ -15,6 +15,7 @@ import { GeminiAdapter } from './site-adapters/gemini-adapter';
 import { GenericAdapter } from './site-adapters/generic-adapter';
 import { PasteInterceptor, type ComposerMatch } from './paste-interceptor';
 import { SubmitInterceptor } from './submit-interceptor';
+import { FieldWatch } from './field-watch';
 import { sendRuntimeMessageBestEffort } from './runtime-messaging';
 import { shouldShowCriticalLocalAiModal } from './critical-local-ai-modal-status';
 import { ResponseObserver } from './response-observer';
@@ -66,6 +67,7 @@ import {
   type ConversationRecord,
 } from '../shared/storage';
 import { findConflictingPattern } from '../shared/list-conflicts';
+import { findUserSiteHost, loadUserSiteHosts, markUserSiteVerified } from '../shared/user-sites';
 import {
   type IdentityVaultData,
   type ReplacementMode,
@@ -91,7 +93,7 @@ import { initLanguage, t, tn } from '../shared/i18n/core';
 import { FONT_UI } from '../ui/shared/design-tokens.generated';
 import { ensurePageFonts } from '../ui/shared/page-fonts';
 import { resolveThreshold } from '../shared/sensitivity-resolver';
-import { CONVERSATION_URL_POLL_MS, LOCAL_AI_ACTIVITY_HEARTBEAT_MS, NO_PII_INDICATOR_MS, RESPONSE_DEBOUNCE_MS, CHIP_FADE_MS } from '../shared/constants';
+import { CONVERSATION_URL_POLL_MS, LOCAL_AI_ACTIVITY_HEARTBEAT_MS, MIN_PASTE_LENGTH, NO_PII_INDICATOR_MS, RESPONSE_DEBOUNCE_MS, CHIP_FADE_MS } from '../shared/constants';
 import type {
   NerCoverage, OcrResultResponse, PiiSpan, FeedbackEntry, Settings, AllowlistEntry, CancelDetectionBehavior, NerStatus, NerStatusResponse, SystemCompatibilityStatus, SystemCompatibilityStatusResponse } from '../shared/message-types';
 
@@ -99,13 +101,16 @@ import type {
 
 function selectAdapter(): SiteAdapter {
   const host = window.location.hostname;
-  if (host.includes('chatgpt.com') || host.includes('chat.openai.com')) {
+  // Exact names (and their subdomains), not "contains": a site the user added whose address merely holds one
+  // of these names must get the generic adapter, not one written for another site's page.
+  const isHost = (name: string): boolean => host === name || host.endsWith(`.${name}`);
+  if (isHost('chatgpt.com') || isHost('chat.openai.com')) {
     return new ChatGptAdapter();
   }
-  if (host.includes('claude.ai')) {
+  if (isHost('claude.ai')) {
     return new ClaudeAdapter();
   }
-  if (host.includes('gemini.google.com')) {
+  if (isHost('gemini.google.com')) {
     return new GeminiAdapter();
   }
   if (host === 'copilot.microsoft.com' || host === 'copilot.com' || host.endsWith('.copilot.com')) {
@@ -177,6 +182,8 @@ let lastNerStatus: NerStatus | null = null;
  * out — and only at the moment it matters. See `reportComposerLookup`.
  */
 let composerMatch: ComposerMatch | null = null;
+/** True when the content script could not start on this page: nothing here is checked until a reload. */
+let protectionOff = false;
 let activityListenersStarted = false;
 let lastActivityHeartbeatAt = 0;
 let releasePasteInterceptor: (() => void) | null = null;
@@ -266,6 +273,7 @@ function refreshPageStatusChip(): void {
     status: lastSystemStatus,
     nerStatus: lastNerStatus,
     composerMissing: composerMatch === 'none',
+    protectionOff,
   });
   pageStatusChip.update(reason, reason ? chipReasonMessageForStatus(reason, lastSystemStatus) : undefined);
 }
@@ -1240,6 +1248,7 @@ function reviewImageFile(args: ImageReviewArgs): Promise<File | null> {
       title: position.total > 1 ? t('ov.fileTitle', { i: position.index, total: position.total, name: file.name }) : file.name,
       originalLabel: t('ov.attachOriginal'),
       confirmLabel: t('ov.blackoutAttach'),
+      notes: args.notes,
       image: { url, boxesFor },
     });
   });
@@ -1326,8 +1335,29 @@ const attachmentInterceptor = new AttachmentInterceptor({
 });
 attachmentInterceptor.start();
 
+let checkRecorded = false;
+
+/**
+ * A check has started on this page, so the message box was found and its text read. For a site the user
+ * added, that is the first evidence that the generic adaptation works there; the settings page shows it.
+ */
+function recordCheckRan(): void {
+  if (checkRecorded) return;
+  checkRecorded = true;
+  void loadUserSiteHosts()
+    .then((hosts) => {
+      const host = findUserSiteHost(window.location.href, hosts);
+      if (host) return markUserSiteVerified(host);
+      return undefined;
+    })
+    .catch(() => {
+      checkRecorded = false;
+    });
+}
+
 const interceptor = new PasteInterceptor(adapter, {
   onAnalyzing: () => {
+    recordCheckRan();
     scanningIndicator?.stop();
     scanningIndicator = new ScanningIndicator(settings.theme, () => {
       interceptor.cancelActiveDetection();
@@ -1381,6 +1411,7 @@ interceptor.start();
 
 const submitInterceptor = new SubmitInterceptor(adapter, {
   onAnalyzing: () => {
+    recordCheckRan();
     scanningIndicator?.stop();
     scanningIndicator = new ScanningIndicator(settings?.theme ?? 'dark', () => {
       submitInterceptor.cancelActiveDetection();
@@ -1416,11 +1447,38 @@ const submitInterceptor = new SubmitInterceptor(adapter, {
   onComposerMissing: () => {
     showIndicator(t('ind.held'), 5000);
   },
+
+  onGenericComposer: () => reportComposerLookup('generic'),
 }, {
   waitForReady: () => pasteInterceptorReady,
 });
 
 submitInterceptor.start();
+
+// --- Field watch ---
+// Says how the field being typed in relates to the site's message box, and warns about personal data in
+// boxes that are not checked on send (edit boxes, settings fields).
+
+const fieldWatch = new FieldWatch({
+  adapterInput: () => adapter.getInputElement(),
+  minLength: MIN_PASTE_LENGTH,
+  countFindings: async (text) => {
+    const response = (await chrome.runtime.sendMessage({
+      type: 'DETECT_PII',
+      payload: { requestId: crypto.randomUUID(), text },
+    })) as (PiiResultResponse & { error?: string }) | DetectionCanceledResponse | undefined;
+    const spans = requirePiiResult(response).payload.spans;
+    return prepareReviewSpans(text, spans, settings, adaptiveThresholds).length;
+  },
+  onField: (kind) => {
+    // Typing in an edit box says nothing about whether the adapter still finds the message box.
+    if (kind !== 'unvouched') reportComposerLookup(kind);
+  },
+  onUncheckedFindings: (count) => {
+    showIndicator(tn('ind.uncheckedField', count), INIT_FAILURE_INDICATOR_MS);
+  },
+});
+fieldWatch.start();
 
 // --- Response observer with de-anonymization banners ---
 
@@ -1469,6 +1527,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse): undefined
     settings = message.payload;
     interceptor.setEnabled(settings.enabled);
     submitInterceptor.setEnabled(settings.enabled);
+    fieldWatch.setEnabled(settings.enabled);
     if (vaultToggled) void reloadVaultAndScope();
     clipboardInterceptor.setTheme(settings.theme);
     clipboardInterceptor.setEnabled(
@@ -1495,6 +1554,7 @@ async function init(): Promise<void> {
   await initLanguage();
   interceptor.setEnabled(settings.enabled);
   submitInterceptor.setEnabled(settings.enabled);
+  fieldWatch.setEnabled(settings.enabled);
   attachmentInterceptor.setEnabled(settings.enabled && settings.imageCheckEnabled);
   attachmentInterceptor.setOfficeEnabled(settings.officeCheckEnabled);
 
@@ -1550,8 +1610,9 @@ async function init(): Promise<void> {
           settings = next;
           interceptor.setEnabled(settings.enabled);
           submitInterceptor.setEnabled(settings.enabled);
+          fieldWatch.setEnabled(settings.enabled);
           attachmentInterceptor.setEnabled(settings.enabled && settings.imageCheckEnabled);
-  attachmentInterceptor.setOfficeEnabled(settings.officeCheckEnabled);
+          attachmentInterceptor.setOfficeEnabled(settings.officeCheckEnabled);
           if (vaultToggled) void reloadVaultAndScope();
           clipboardInterceptor.setTheme(settings.theme);
           clipboardInterceptor.setEnabled(
@@ -1602,6 +1663,7 @@ void init().catch((error) => {
   // guarded handoff rather than silently dropping it.
   interceptor.setEnabled(false);
   submitInterceptor.setEnabled(false);
+  fieldWatch.setEnabled(false);
   releasePasteInterceptor?.();
   releasePasteInterceptor = null;
 
@@ -1623,5 +1685,9 @@ void init().catch((error) => {
       t('ind.offForPage'),
       INIT_FAILURE_INDICATOR_MS,
     );
+    // The indicator fades; the chip stays until the page is reloaded, so the state cannot be missed.
+    protectionOff = true;
+    pageStatusChip ??= new PageStatusChip(settings?.theme ?? 'dark');
+    refreshPageStatusChip();
   });
 });

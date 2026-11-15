@@ -45,6 +45,7 @@ function runCiValidation(options = {}) {
   runNpm('Privacy boundary check', ['run', 'check:privacy-boundary']);
   runNpm('Rust tests', ['run', 'test:rust']);
   runNpm('Model-free extension build', ['run', 'build:ext']);
+  runNpm('Built-package check', ['run', 'check:built-package']);
 }
 
 function runReleaseStrictValidation(options = {}) {
@@ -59,6 +60,7 @@ function runReleaseStrictValidation(options = {}) {
   runNpm('Extension build with required BardsAI assets', ['run', 'build:ext'], {
     env: { NER_MODEL_ASSETS_REQUIRED: '1' },
   });
+  runNpm('Built-package check', ['run', 'check:built-package']);
 }
 
 function main(argv = process.argv.slice(2)) {

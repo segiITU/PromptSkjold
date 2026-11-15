@@ -456,6 +456,8 @@ export interface OcrResultResponse {
     /** Pixel boxes in the original image for each span (same order); empty when the item could not be located. */
     boxes: Array<Array<{ x0: number; y0: number; x1: number; y1: number }>>;
     meanConfidence: number;
+    /** Set for an image whose text was seen but mostly not read (tilted, blurred, handwritten). */
+    unclear?: boolean;
     ms: number;
     /** Incomplete model coverage must survive conversion to a file scan. */
     nerCoverage?: NerCoverage;
@@ -466,6 +468,8 @@ export interface OcrResultResponse {
       truncated: boolean;
       unreadScans: number;
       unreadReason: 'no-ocr' | 'limit' | null;
+      /** Scanned pages whose text was seen but mostly not read. */
+      unclearScans?: number;
       pageCount: number;
     };
   };
