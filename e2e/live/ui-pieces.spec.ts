@@ -185,10 +185,14 @@ for (const lang of ['da', 'en'] as const) {
       // closed shadow root: use the keyboard instead (Tab to the button, Enter)
       void host;
     });
+    await page.keyboard.press('Tab'); // the page's own text box comes first
     await page.keyboard.press('Tab');
     await page.keyboard.press('Enter');
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(OUT, `piece-office-notice-${lang}-on.png`) });
+    await page.evaluate(() => (window as any).PK.showOfficeNotice({ enable: async () => undefined, theme: 'dark' }));
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(OUT, `piece-office-notice-${lang}-dark.png`) });
     await page.close();
   });
 }

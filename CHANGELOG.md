@@ -26,7 +26,7 @@ The first release of PromptSkjold, the Danish and English fork of Privacy Guardr
 
 ### Files and pictures
 
-- Pictures, PDFs, scanned PDFs, Word and text files are checked before they are uploaded, with built-in Danish and English OCR. Excel and PowerPoint files are checked when "Tjek Excel- og PowerPoint-filer" is on. It is off by default, and while it is off a notice with a "Slå til" button says these files go unchecked. The picture switch is now called "Tjek billeder og scannede filer".
+- Pictures, PDFs, scanned PDFs, Word and text files are checked before they are uploaded, with built-in Danish and English OCR. Excel and PowerPoint files are checked when "Tjek Excel- og PowerPoint-filer" is on. It is off by default, and while it is off a clearly visible notice, with a warning sign and a "Slå til" button, says these files go unchecked. The picture switch is now called "Tjek billeder og scannede filer".
 - Files are recognised by their content, so a picture or document with no file type, the wrong type or another name is still checked.
 - File names are checked. A name such as `Lønseddel_Mette_Hansen_010190.pdf` is shown in the review, and a replaced copy is attached under a cleaned name.
 - Word, Excel and PowerPoint:

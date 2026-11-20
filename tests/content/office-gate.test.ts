@@ -105,6 +105,24 @@ describe('the "not checked" notice', () => {
     expect(document.getElementById('pg-office-notice-host')).toBeNull();
   });
 
+  test('stands out as a warning: a decorative warning icon, larger text, and back to the calm tone once turned on', async () => {
+    const enable = jest.fn().mockResolvedValue(undefined);
+    showOfficeNotice({ enable });
+    const root = document.getElementById('pg-office-notice-host')!.shadowRoot!;
+    const box = root.querySelector('.pg-office-notice') as HTMLElement;
+    expect(box.dataset.tone).toBe('warning');
+    const icon = root.querySelector('.pg-office-icon')!;
+    expect(icon.getAttribute('aria-hidden')).toBe('true');
+    // The icon is decoration only: the spoken status is still just the message and the buttons.
+    expect(icon.textContent?.trim() ?? '').toBe('');
+    const css = root.querySelector('style')!.textContent!;
+    expect(css).toMatch(/\.pg-office-notice\s*\{[^}]*font-size:\s*15px/);
+    (root.querySelector('[data-action="enable"]') as HTMLButtonElement).click();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(box.dataset.tone).toBe('done');
+  });
+
   test('a failed write leaves the notice as it was and does not claim success', async () => {
     const enable = jest.fn().mockRejectedValue(new Error('no storage'));
     const onEnabled = jest.fn();
