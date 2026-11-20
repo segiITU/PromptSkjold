@@ -292,7 +292,7 @@ automatically, and it is capped at the most recent 1000 entries.
 **How to delete it:**
 
 - Clear placeholder mappings per conversation or for all conversations from the extension UI.
-- Clear identity vault entries from the Vault card in the options page.
+- Clear identity vault entries under "Gemte erstatninger" (Saved replacements) on the options page.
 - Clear the local feedback log from the options page.
 - Reset settings from the options page.
 

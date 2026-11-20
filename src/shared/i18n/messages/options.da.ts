@@ -10,7 +10,7 @@ export const daOptions = {
   'nav.sens': 'Følsomhed',
   'nav.allow': 'Altid tilladt',
   'nav.block': 'Altid markeret',
-  'nav.vault': 'Pladsholderboks',
+  'nav.vault': 'Gemte erstatninger',
   'nav.cancel': 'Afbrudt tjek',
   'nav.code': 'Kodeblokke',
   'nav.synthetic': 'Opdigtede værdier',
@@ -63,7 +63,7 @@ export const daOptions = {
   'err.lowMemoryConfirm':
     'Systemtjekket melder nu kritisk lav hukommelse i browseren. Hvis lokal AI slås fra, virker mønstertjekket stadig, og browseren bliver ikke overbelastet. Slå lokal AI fra nu?',
 
-  'vlt.title': 'Pladsholderboks',
+  'vlt.title': 'Gemte erstatninger',
   'vlt.hint': 'Gemt på tværs af samtaler og chatbots',
   'vlt.intro':
     'Hver person eller oplysning, PromptSkjold finder, gemmes én gang og genbruges overalt. Vælg Opdigtet for at bytte pladsholdere som [PERSON_1] med troværdige, men opdigtede værdier som Jordan Park. Det giver ofte bedre svar fra chatbotten. Fastgør en post for at låse dens erstatning.',
@@ -71,8 +71,8 @@ export const daOptions = {
   'vlt.enable': 'Husk på tværs af samtaler',
   'vlt.defaultMode': 'Standardtilstand',
   'vlt.modeAria': 'Standard for erstatning',
-  'vlt.empty': 'Boksen er tom. Nye poster dukker op her, når du erstatter noget.',
-  'vlt.tableAria': 'Poster i pladsholderboksen',
+  'vlt.empty': 'Der er ingen gemte erstatninger endnu. Nye poster dukker op her, når du erstatter noget.',
+  'vlt.tableAria': 'Gemte erstatninger',
   'vlt.original': 'Original',
   'vlt.type': 'Slags',
   'vlt.replacement': 'Erstatning',

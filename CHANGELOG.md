@@ -57,6 +57,7 @@ The first release of PromptSkjold, the Danish and English fork of Privacy Guardr
 
 - "Husk på tværs af samtaler" is off by default for new installs.
 - Identity vault:
+  - It is now called "Gemte erstatninger" (Saved replacements) in the popup and on the settings page.
   - Entries you have not pinned are removed 90 days after they were last used. Numbering is kept, so a placeholder number is never reused.
   - Editing, deleting, clearing and importing are only possible from the settings page. Imports are validated and do not overwrite conflicting entries.
 - The local correction log no longer stores any text, and its records are deleted after 30 days.

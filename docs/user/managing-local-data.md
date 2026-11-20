@@ -16,9 +16,9 @@ Depending on enabled features and usage, local storage can include:
 
 This data can include original sensitive text because placeholder restoration needs a local mapping from placeholders or synthetic values back to the original value.
 
-## Identity Vault
+## Saved Replacements (Identity Vault)
 
-The identity vault keeps consistent replacements across supported conversations and providers. For example, the same name can resolve to the same placeholder or synthetic value on `chatgpt.com`, `chat.openai.com`, `claude.ai`, and `gemini.google.com`.
+The identity vault, shown as **Gemte erstatninger** (Saved replacements) in the popup and on the options page, keeps consistent replacements across supported conversations and providers. For example, the same name can resolve to the same placeholder or synthetic value on `chatgpt.com`, `chat.openai.com`, `claude.ai`, and `gemini.google.com`.
 
 Vault records are stored locally in the browser profile. They are not placed in Chrome sync storage by this project.
 
@@ -28,7 +28,7 @@ When correction or feedback features are enabled, the extension may keep local r
 
 ## Clearing Local Data
 
-Use the extension options page for available controls such as clearing feedback, clearing stored mappings, or managing vault records. Removing the extension from Chrome also removes extension-owned local storage for that browser profile.
+Use the extension options page for available controls such as clearing feedback, clearing stored mappings, or managing vault records under **Gemte erstatninger**. Removing the extension from Chrome also removes extension-owned local storage for that browser profile.
 
 The OCR language files are part of the extension and are removed with it; there is nothing separate to delete. Files you attach are not stored by the extension; only the replacements made in them are recorded in the identity vault, as for pasted text.
 

@@ -12,7 +12,7 @@ export const enOptions: Record<keyof typeof daOptions, string> = {
   'nav.sens': 'Sensitivity',
   'nav.allow': 'Always allowed',
   'nav.block': 'Always flagged',
-  'nav.vault': 'Placeholder vault',
+  'nav.vault': 'Saved replacements',
   'nav.cancel': 'Canceled check',
   'nav.code': 'Code blocks',
   'nav.synthetic': 'Made-up values',
@@ -65,7 +65,7 @@ export const enOptions: Record<keyof typeof daOptions, string> = {
   'err.lowMemoryConfirm':
     'The system check now reports critically low browser memory. Turning Local AI off keeps pattern checking active and avoids exhausting browser resources. Turn Local AI off now?',
 
-  'vlt.title': 'Placeholder vault',
+  'vlt.title': 'Saved replacements',
   'vlt.hint': 'Kept across conversations and chatbots',
   'vlt.intro':
     'Each person or detail PromptSkjold finds is stored once and reused everywhere. Choose Made-up to swap placeholders like [PERSON_1] for believable but invented values like Jordan Park. That often gives better answers from the chatbot. Pin an entry to lock its replacement.',
@@ -73,8 +73,8 @@ export const enOptions: Record<keyof typeof daOptions, string> = {
   'vlt.enable': 'Remember across conversations',
   'vlt.defaultMode': 'Default mode',
   'vlt.modeAria': 'Default for replacement',
-  'vlt.empty': 'The vault is empty. New entries appear here when you replace something.',
-  'vlt.tableAria': 'Entries in the placeholder vault',
+  'vlt.empty': 'There are no saved replacements yet. New entries appear here when you replace something.',
+  'vlt.tableAria': 'Saved replacements',
   'vlt.original': 'Original',
   'vlt.type': 'Kind',
   'vlt.replacement': 'Replacement',

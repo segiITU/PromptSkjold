@@ -37,6 +37,17 @@ describe('i18n dictionaries', () => {
     }
   });
 
+  it('the vault is called "Gemte erstatninger" / "Saved replacements", never a box or a vault', () => {
+    for (const v of Object.values(da)) expect(v).not.toMatch(/pladsholderboks|boksen/i);
+    for (const v of Object.values(en)) expect(v).not.toMatch(/placeholder vault|the vault/i);
+    expect(da['vlt.title']).toBe('Gemte erstatninger');
+    expect(da['nav.vault']).toBe('Gemte erstatninger');
+    expect(da['vault.title']).toBe('Gemte erstatninger');
+    expect(en['vlt.title']).toBe('Saved replacements');
+    expect(en['nav.vault']).toBe('Saved replacements');
+    expect(en['vault.title']).toBe('Saved replacements');
+  });
+
   it('no user-visible string still says Privacy Guardrail or DFKI', () => {
     for (const v of [...Object.values(da), ...Object.values(en)]) {
       expect(v).not.toMatch(/Privacy Guardrail|DFKI/i);
