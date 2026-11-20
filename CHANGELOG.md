@@ -4,53 +4,85 @@ All notable public changes to PromptSkjold are documented in this file. Entries 
 
 The project follows public beta release notes for `0.x` versions.
 
-## [Unreleased]
+## [0.6.0] - Public Beta
 
-- Review follow-up, 2026-11-15 (hardening and detection):
-  - **Typed text is no longer let through when the site changes.** If the site adapter finds no message box, Enter in the multi-line field being typed in is held and checked like a send, and the page status chip says the message box was taken on a guess (`submit-interceptor.ts`). A new `FieldWatch` (`src/content/field-watch.ts`) tells you when a box that is not checked on send, such as the box that opens when you edit an earlier message, holds personal data. If the extension cannot start on a page, a chip now stays until the page is reloaded (it used to be a notice that faded).
-  - **Rotated and unreadable pictures are no longer passed silently.** When the first OCR read does not make sense of a picture or scanned page that has letter-like marks, it is read again turned a quarter turn each way and upside down, and the best read is used; boxes are mapped back to the original picture (`src/ocr/orientation.ts`). Text that still cannot be read clearly (tilted, blurred, handwritten) is reported in the review or in a question before the file is attached.
-  - **Stricter content security policy** for extension pages: `default-src 'self'` and `connect-src 'self' data: blob:`, so the browser itself refuses requests to the fallback addresses inside the bundled libraries. `npm run check:built-package` (part of `validate:ci` and `validate:release-strict`) checks the policy in `dist/` and fails on any host named in the package that is not in a reviewed list (`scripts/check-privacy-boundary.js`).
-  - **Vault:** entries you have not pinned are removed 90 days after they were last used (the counters stay, so a number is never reused). Editing, deleting, clearing and importing are only accepted from the settings page, not from a content script; a content script can only ask for new replacements. The options-page opener accepts only this extension's own options page.
-  - **Your own sites:** the settings page shows "set up, but not yet tried" until a check has actually run on the site, then "active". More shared-hosting suffixes are refused. Built-in adapters are chosen by exact host (and subdomains), not by "contains".
-  - **Detection:** dot-separated CPR numbers (`120166.5152`), written dates (`14. maj 1982`, `3 okt. 2024`, `14 May 1982`) and IPv6 addresses are now found (Rust crate; rebuild the WASM).
-  - The main-world clipboard script no longer writes a console line on every page. The phone and address rules from 9 November are committed.
+The first release of PromptSkjold, the Danish and English fork of Privacy Guardrail 0.5.0. Everything below is new compared with that version.
 
-- Fix Windows release validation and packaging: invoke npm's JavaScript CLI through Node instead of spawning `npm.cmd` directly. Add an explicit WSL option for Rust tests and WASM builds on Windows without MSVC. Record the Chrome Web Store developer application and document the Windows rebuild workflow.
+### Detection
 
-- Model and rules, 2026-11-07: the shipped Danish/English model is the fine-tuned "round 6a" (21.8 MB, md5 `c4d3c42f…`, see the model card at https://huggingface.co/ermias-ai/da-pii-mini-preview-21m); a second agent evaluated it independently on fresh prompts. Three small rule additions on top: (1) salary and debt amounts with GBP, NOK, SEK and CHF (`regex_recognizers.rs`); (2) a password written directly after its keyword (`Adgangskoden Køkkenhave#82 stod…`), only for values of 6+ characters with a digit or symbol, never inside a longer word such as `bad_password` and never a `key=value` pair; (3) name particles such as `í`, `van der`, `de` between two name parts join into one name (`Rói í Dali`; `joinNameParticles` in `ner-provider.ts`). A before/after run of the full pipeline on 11 test sets showed 4 more items found by the new rules (3 GBP amounts and 1 password) and 3 name mentions joined into whole names, with no new false alarms and no other change. The WASM must be rebuilt to include (1) and (2) (`crate/pkg` md5 `4dceb308…`; previous `5559393b…`). Known limits are listed in `docs/user/detected-categories-and-limitations.md`.
+- A new Danish and English model, fine-tuned and about 22 MB, packaged inside the extension and run on the CPU. Model card: https://huggingface.co/ermias-ai/da-pii-mini-preview-21m
+- Danish formats:
+  - CPR numbers, also with a dot (`120166.5152`).
+  - `+45`/`0045` phone numbers are matched in full. A bare 8-digit number counts as a phone number only with a phone word on the same line, and generic words such as "number" no longer count as one.
+  - Bank accounts written as `Reg. 5678 konto 9876543210`. A tab-separated pair of numbers is only taken for an account when `reg` or `konto` stands before it.
+- Written dates (`14. maj 1982`, `3 okt. 2024`, `14 May 1982`) and IPv6 addresses.
+- E-mail addresses with Danish letters (`søren@firma.dk`).
+- A password written straight after its keyword (`Adgangskoden Køkkenhave#82`), and user names and passwords inside web addresses.
+- Salary and debt amounts in GBP, NOK, SEK and CHF.
+- Names with particles such as `í`, `van der` or `de` (`Rói í Dali`) are kept as one name.
+- Lowercase text is checked too. Fewer order numbers are taken for phone numbers.
+- Known limits are listed in `docs/user/detected-categories-and-limitations.md`.
 
-- Blacked-out PDFs: when some found items cannot be located on the pages, the warning ("… ville stå tilbage i kopien med sorte felter") now has a third choice, "Vedhæft som anonymiseret tekst". It attaches a `.txt` built from the text that was read, with the approved items replaced by the same placeholders as "Erstat og vedhæft" (so a reply that uses them is still resolved), and a note says that layout, pictures and signatures are not included and that reading errors may occur. Esc still means "Vedhæft ikke" (`src/content/content-script.ts`, `src/ui/image-check-dialog/`, `tests/ui/image-check-dialog.test.ts`).
-- Blacked-out scans: finding a detected item on the page now tolerates common OCR misreads. `I`/`l`/`1`, `O`/`0` and `æ`/`ae`, `ø`/`oe`/`o`, `å`/`aa`/`a` are compared as the same character, and a name, address or email of 8+ characters that is one character off is matched when no exact match exists (an exact occurrence always wins, and a near one is also painted on pages that have both). Items with fewer than 2 letters, such as CPR, phone and account numbers, still need an exact match. A name or address of 8+ characters is also compared by its consonants only (`Bjørn Højeng Vesterkær` read as `Bjorn Hajeng Vesterkzer`), on words that are not painted yet and also when the item was found elsewhere on the page, so a body address read as `Fabelstreede` is covered even if the footer copy matched exactly. The detection pass renders a scan at 200 DPI and the blackout pass at 150 DPI, so the two reads of the same page differ; this is why an item can be detected but not found again. On three synthetic scanned PDFs at five scales, items not found dropped from 13 of 135 to 2 with no unrelated words painted (`src/ocr/locate.ts`, `tests/ocr/locate.test.ts`).
-- Word, Excel and PowerPoint: author, company, comments and deleted text are checked along with the body, so a file whose body is clean but whose comments hold personal data is reviewed; the correction log no longer stores any text.
-- Debug logging is now off by default for installs without a saved choice (it can be switched on in the popup settings); the release packaging also refuses key and certificate files.
-- PDF form fields and comments are read too: text typed into a form field, comment text and its author are added to the page text and checked like the rest.
-- "Dine egne sider" refuses shared hosting suffixes such as `github.io`, `pages.dev` and `vercel.app` (a single site under them, such as `alice.github.io`, is still accepted), with a Danish and English message.
-- Whether a page is a built-in site is decided from its parsed host (https, default port), not by the start of its address, so addresses such as `https://claude.ai.evil.example` no longer count as Claude in the toolbar icon, the model warm-up and the "built in" label.
-- The "restore originals" offer after a copy is only shown for a page-reported clipboard write while the browser reports a user gesture, so a page script cannot pop it up on its own.
-- The local correction log no longer stores the text around a correction (and removes it from existing records), deletes records after 30 days, and the privacy policy now states that the vault and the log are stored unencrypted in the browser profile.
-- Office files with a document type declaration or entities are refused before they are parsed, and the size an Office archive may unpack to is 40 MB (was 120 MB).
-- File names are checked too: a name such as `Lønseddel_Mette_Hansen_010190.pdf` is shown in the review ("Filnavn: …") and, when you replace, the copy is attached under the cleaned name (`…[PERSON_1]…-anonymised.pdf`, or `dokument-1.pdf` for blacked-out pictures and PDFs).
-- Attachments are recognised by their first bytes (PNG, JPEG, GIF, WebP, BMP, PDF, and Word, Excel or PowerPoint inside a zip), so a picture or document with no type, a wrong type or another name is still checked; images are also recognised by extension. Images that declare more than 40 megapixels are refused before they are decoded.
-- Changed Word, Excel and PowerPoint copies no longer carry the file properties (author, last modified by, company), comments or tracked-deletion text, tracked changes lose their author names, Word headers, footers, footnotes and endnotes are now checked and replaced, and the review lists what is still not checked (charts, images, embedded files, custom XML, sheet names).
-- Refresh the PromptSkjold interface, icons and bundled fonts; add Danish/English controls and highlighted Test-tab findings.
-- Add the PromptSkjold wordmark and logo to the options page and the welcome guide, a short intro on the Beskyttelse tab and
-  category icons in the review; "Husk på tværs af samtaler" is now off by default for new installs.
-- Add a "Tjek Excel- og PowerPoint-filer" switch, off by default; while it is off these files are attached unchecked and a
-  notice with a "Slå til" button says so. The image switch is now called "Tjek billeder og scannede filer".
-- Danish phone numbers: a `+45`/`0045` number is matched in full (first digit 2-9), the generic international rule no longer
-  cuts off the last digit groups or the leading `+`, bare 8-digit numbers are only phones with a phone keyword on the same
-  line, and generic words such as "number" no longer count as phone keywords.
-- Email addresses with Danish letters (`søren@firma.dk`) are detected; URL credentials are reported as a password; written
-  `Reg. 5678 konto 9876543210` bank accounts are detected; a tab-separated number pair is no longer taken for an account
-  unless `reg`/`konto` stands before it.
-- Review supported image, PDF, Word, Excel, PowerPoint and text attachments by default using bundled local OCR; add Danish synthetic replacements.
-- Hold prompts on detection failure, bind approval to the reviewed text and conversation, and prevent resend windows, stale pastes and cancel decisions from bypassing review.
-- Keep revealed and copied originals private to the extension; serialize vault allocation and edits, with validated, conflict-safe imports.
-- Intercept file selection before upload; remove formulas from anonymized Excel copies, conservatively black out PDF text runs, and reject oversized Office archives explicitly.
-- Scan lowercase text, surface incomplete Local AI coverage, and target offscreen requests to prevent duplicate processing and settings races.
-- Improve Danish phone and Unicode email matching while reducing order-number false positives; add training-data generators and evaluation tooling.
-- Require full identifier coverage in protection metrics; reject incomplete benchmark runs, add an evaluation-only holdout, and expand browser, concurrency, scoring and CI checks. Previous protection figures require regeneration.
-- Remove unnecessary permission and extension-asset exposure. Document remediation status, validation and remaining limits in CODE_REVIEW.md.
+### Files and pictures
+
+- Pictures, PDFs, scanned PDFs, Word and text files are checked before they are uploaded, with built-in Danish and English OCR. Excel and PowerPoint files are checked when "Tjek Excel- og PowerPoint-filer" is on. It is off by default, and while it is off a notice with a "Slå til" button says these files go unchecked. The picture switch is now called "Tjek billeder og scannede filer".
+- Files are recognised by their content, so a picture or document with no file type, the wrong type or another name is still checked.
+- File names are checked. A name such as `Lønseddel_Mette_Hansen_010190.pdf` is shown in the review, and a replaced copy is attached under a cleaned name.
+- Word, Excel and PowerPoint:
+  - Headers, footers, footnotes, endnotes, comments, deleted text, the author and the company are checked along with the body.
+  - Cleaned copies lose the file properties, comments, deleted text and the authors of tracked changes. Excel copies also lose their formulas.
+  - The review lists what is still not checked: charts, images, embedded files, custom XML and sheet names.
+- PDF form fields and PDF comments are read and checked.
+- Blacked-out copies tolerate common OCR misreads when finding an item on the page. On synthetic test scans, items left uncovered fell from 13 of 135 to 2. If some items still cannot be found on the page, you can attach an anonymised `.txt` instead ("Vedhæft som anonymiseret tekst").
+- A picture or scan that comes out unreadable is read again, turned a quarter turn each way and upside down. Text that still cannot be read clearly (tilted, blurred, handwritten) is reported before the file is attached.
+- Replacements for Danish text use made-up Danish names, cities and organisations.
+
+### Review and sending
+
+- A message is held, not sent, if the check cannot run. Your approval is tied to the exact text you reviewed and to the conversation, so resending, an old paste or cancelling cannot get around the review.
+- If a site changes and its message box is not found, pressing Enter in the field you are typing in is held and checked like a send. The status chip on the page says the box was taken on a guess.
+- You are warned when a box that is not checked on send, such as the box for editing an earlier message, holds personal data.
+- If the extension cannot start on a page, a chip stays on the page until you reload it.
+- The status shows when the local AI check did not cover all of the text.
+- The offer to restore original values after you copy is only shown when you actually copied, so a page script cannot trigger it.
+
+### Your own sites and built-in sites
+
+- "Dine egne sider" refuses shared hosting addresses such as `github.io`, `pages.dev` and `vercel.app`. A single site under them, such as `alice.github.io`, is still accepted.
+- The settings page shows "set up, but not yet tried" for a site until a check has actually run there.
+- Built-in sites are recognised by their exact host name, so an address such as `https://claude.ai.evil.example` no longer counts as Claude.
+
+### What is stored
+
+- "Husk på tværs af samtaler" is off by default for new installs.
+- Identity vault:
+  - Entries you have not pinned are removed 90 days after they were last used. Numbering is kept, so a placeholder number is never reused.
+  - Editing, deleting, clearing and importing are only possible from the settings page. Imports are validated and do not overwrite conflicting entries.
+- The local correction log no longer stores any text, and its records are deleted after 30 days.
+- Debug logging is off by default.
+- The privacy policy now says that the vault and the correction log are stored unencrypted in your browser profile.
+- Original values that are revealed or copied stay inside the extension.
+
+### Security
+
+- A stricter content security policy for the extension's own pages, so the browser refuses any network request to an outside address.
+- Office files with a document type declaration or entities are refused before they are opened. An Office file may unpack to at most 40 MB (was 120 MB), and pictures larger than 40 megapixels are refused before they are decoded.
+- An unneeded permission was removed, and fewer extension files are reachable from web pages.
+
+### Look and feel
+
+- A new PromptSkjold interface, with new icons, bundled fonts, and the wordmark and logo on the settings page and in the welcome guide.
+- A short intro on the Beskyttelse tab, category icons in the review, Danish and English controls, and highlighted findings on the Test tab.
+
+### For developers
+
+- Rebuild the WASM after pulling: the Rust crate changed (new CPR, date, IPv6, amount and password rules).
+- On Windows, the validation and packaging scripts run npm through Node, and there is a WSL option for Rust tests and WASM builds without MSVC. See `docs/developer/building.md`.
+- `npm run check:built-package` checks the security policy in `dist/` and fails on any outside host that has not been reviewed. Release packaging refuses key and certificate files.
+- Evaluation:
+  - Protection metrics now require full identifier coverage, and incomplete benchmark runs are rejected.
+  - There is an evaluation-only holdout set, plus generators for training data.
+  - Protection figures from before this change need to be regenerated.
 
 ## [0.5.0] - Public Beta
 

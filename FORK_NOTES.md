@@ -37,7 +37,7 @@ upstream and what this fork changed. DFKI does not operate, review or endorse Pr
 | Own sites | fixed list in `manifest.json` | **User-added sites** (`src/shared/user-sites.ts`, `src/background/user-sites.ts`): the options card and popup button ask the browser for one origin at a time (`optional_host_permissions` `https://*/*`, plus `scripting` and `activeTab`); the service worker registers the content scripts (generic adapter). Removing a site unregisters it and returns the permission. No automatic discovery of unknown chatbots. |
 | Welcome guide | none | Three-slide guide opened once after a fresh install (`src/onboarding/`), Danish with an English switch. |
 | Copilot | none | Built-in site `copilot.microsoft.com` / `copilot.com` with a `CopilotAdapter` (unverified on the live site because it needs a sign-in). One-click suggestions for other sites in `src/shared/suggested-sites.ts`. |
-| UI and brand | DFKI branding (replaced) | PromptSkjold name, icons, wordmark and bundled fonts, Danish-first interface with an English switch, category icons in the review. Design tokens in `src/shared/design/`, notes in `docs/design/BRAND.md`. |
+| UI and brand | DFKI branding (replaced) | PromptSkjold name, icons, wordmark and bundled fonts, Danish-first interface with an English switch, category icons in the review. Design tokens in `src/shared/design/`. |
 | Privacy defaults | n/a | Debug logging and "remember across conversations" are off by default. The local correction log stores no text and is deleted after 30 days. The vault and the log are stored unencrypted in the browser profile (stated in `PRIVACY.md`). |
 | Hardening | n/a | Content security policy for extension pages with `connect-src 'self' data: blob:`, checked in the built package by `npm run check:built-package`; vault edits only from the settings page and 90-day retention for unpinned entries; typed text is held even when the site adapter finds no message box; review-before-send cannot be bypassed by stale pastes or cancel; Office files with DTDs or entities are refused and unpacked sizes are limited; changed Office copies drop document properties, comments and tracked-deletion text; `eval` removed from the shipped bundle; release packaging refuses key and certificate files. |
 | Tests | upstream suite | Rust 143, Jest 1464 (123 suites), Playwright 50 (real Chromium with the built extension and mock chat pages, asserting what reaches the network). |
@@ -91,4 +91,4 @@ npx playwright test --config e2e/live/playwright.harness.config.ts submit-interc
 - Public figures and placeholder emails can be flagged; the user dismisses them in the review.
 - Firefox is not supported.
 
-See `TODO.md` for the open work.
+Open work and known problems are tracked in the [issue tracker](https://github.com/segiITU/PromptSkjold/issues).

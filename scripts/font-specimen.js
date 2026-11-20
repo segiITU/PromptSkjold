@@ -55,7 +55,7 @@ const card = (p, ui, voice) => `
   <h2 class="label">${p.id}. ${p.name}</h2>
   <div class="row">
     <div class="popup">
-      <div class="head"><img src="${F('', '').replace('file:///', 'file:///')}" alt="" hidden><b class="mark" style="font-weight:${p.mark.weight};letter-spacing:${p.mark.spacing};font-size:${p.mark.size}px">PromptSkjold</b><small>v0.5.0 · da-pii-mini-preview-21m (Danish/English, 22 MB)</small></div>
+      <div class="head"><img src="${F('', '').replace('file:///', 'file:///')}" alt="" hidden><b class="mark" style="font-weight:${p.mark.weight};letter-spacing:${p.mark.spacing};font-size:${p.mark.size}px">PromptSkjold</b><small>v0.6.0 · da-pii-mini-preview-21m (Danish/English, 22 MB)</small></div>
       <div class="status"><span class="dot"></span><strong>Tjek er slået til</strong><br><span class="sub">PromptSkjold tjekker teksten på din enhed, før den sendes.</span></div>
       <div class="pills"><span>Tjek: til</span><span>Lokal AI: Klar: BardsAI</span><span>Mønstre: Indlæst</span></div>
       <p class="fine">Tjekket bruger en lokal AI-model på din enhed. Den kan overse ting eller markere forkert, så læs teksten igennem, før du sender den.</p>

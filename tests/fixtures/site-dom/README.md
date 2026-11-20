@@ -5,8 +5,8 @@ depend on: the composer, and one assistant turn.
 
 They exist so selector rot is caught by a failing test rather than by a user.
 Nothing else in this extension notices when a vendor changes its markup —
-every fallback added by `docs/adr/0001-conversation-scope-from-evidence.md`
-succeeds quietly, on purpose.
+every fallback added when conversation scope moved from URLs to evidence on
+the page succeeds quietly, on purpose.
 
 ## Provenance
 

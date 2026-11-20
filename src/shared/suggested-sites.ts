@@ -1,7 +1,7 @@
 /**
  * Chat sites offered as one-click suggestions. They are not built in: a built-in
  * site is an install-time permission, so a site only becomes built in once it has
- * been tested (see TODO.md). Adding one uses the same flow as typing it in.
+ * been tested. Adding one uses the same flow as typing it in.
  */
 export interface SuggestedSite {
   host: string;

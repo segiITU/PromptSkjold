@@ -33,7 +33,7 @@ You can add other chat sites yourself under "Dine egne sider" in the options pag
 
 ## Files and images
 
-PromptSkjold also reviews files you attach to a supported chat. This is **on by default** and can be switched off with "Tjek billeder og scannede PDF'er" in the popup (Protect tab) or on the options page. The Danish and English text-recognition data (6.4 MB) ships inside the extension, so nothing is downloaded (see [`docs/release/privacy-boundary.md`](docs/release/privacy-boundary.md)).
+PromptSkjold also reviews files you attach to a supported chat. This is **on by default** and can be switched off with "Tjek billeder og scannede PDF'er" in the popup (Protect tab) or on the options page. The Danish and English text-recognition data (6.4 MB) ships inside the extension, so nothing is downloaded (see [`PRIVACY.md`](PRIVACY.md)).
 
 | File type | What is read | What you can attach |
 | --- | --- | --- |
@@ -102,7 +102,6 @@ No pasted text is sent to a remote inference service. There is no telemetry or a
 - [Contributing](CONTRIBUTING.md)
 - [Building from source](docs/developer/building.md)
 - [Model assets](docs/developer/model-assets.md)
-- [Releasing](docs/developer/releasing.md)
 
 ### For Developers
 

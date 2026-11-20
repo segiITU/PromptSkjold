@@ -46,9 +46,9 @@ When the optional file review is on, the content script listens, in the capture 
 - **Parts of Office files the text pass does not read.** A changed Word, Excel or PowerPoint copy is the original package with the text replaced, so anything outside the read text would travel with it. The copy therefore drops document properties (`docProps/*`: author, last modified by, company) and comment parts (with the anchors and drawings that point at them), empties tracked deletions in Word and blanks the author names on tracked changes. Word headers, footers, footnotes and endnotes are read and replaced like the body. The text of those parts (author, company, comments, deleted text) is appended to the text that is checked, so a finding there sends the file to review even when the body is clean. Still carried over unread and unreplaced: charts, embedded images and files, custom XML, sheet names, slide masters; the review lists them. If nothing is found the original file is attached as it is.
 - **Large or hostile files** are bounded by size caps and by page and time limits (OCR and PDF work has timeouts), so a crafted file should end in an error dialog, not in a hang of the chat page. PDF and OCR work runs in the offscreen document, not in the page.
 
-### OCR Data Download
+### OCR Data and Other Assets
 
-The language data is the only thing the extension downloads at runtime. It is fetched only after the user opts in, from one fixed host and path, and is rejected unless it matches a pinned SHA-256. The host permission is optional and requested at that moment. A compromise of the GitHub repository would still need to defeat the pinned hash, which is shipped with the extension. Code (workers and WebAssembly) is packaged, not downloaded, so the extension CSP allows no remote scripts. See [`docs/release/privacy-boundary.md`](../release/privacy-boundary.md).
+The Danish and English OCR language data, the detection model, ONNX Runtime and all workers and WebAssembly are packaged inside the extension. Nothing is downloaded at runtime. The extension pages' content security policy allows scripts only from the package (`script-src 'self' 'wasm-unsafe-eval'`) and network requests only to the package itself (`connect-src 'self' data: blob:`), so the browser refuses requests to any outside address. `npm run check:privacy-boundary` and `npm run check:built-package` fail the build on new network calls or on outside hosts named in the package.
 
 ### Page Context Script
 
@@ -105,5 +105,5 @@ PromptSkjold does not claim to:
 - OCR errors can hide an identifier from detection, and a blacked-out copy hides only items that were found and located.
 - The attachment hand-back and the drop-zone fix are verified by automated tests and a test browser, but not on every live site; a site change can break them.
 - The fine-tuned development model has an unresolved licence and must not be shipped (see `THIRD_PARTY_NOTICES.md`).
-- Not yet done: a red-team exercise and an independent code review (see `TODO.md`).
+- Not yet done: a red-team exercise and an independent code review.
 - Manual Chrome Web Store upload can select the wrong artifact unless the package checksum is checked against the GitHub pre-release.

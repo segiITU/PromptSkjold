@@ -67,3 +67,15 @@ docs/issues/
 
 # Store screenshot staging: reviewed PNGs stay out of Git by default
 screenshots/
+
+# Development, release and assistant working notes are kept outside this repo
+# (release runbooks, store-listing drafts, screenshot scripts, roadmap, design notes)
+TODO.md
+MANUAL_TESTING.md
+CLAUDE.md
+AGENTS.md
+docs/release/
+docs/adr/
+docs/design/
+docs/developer/releasing.md
+docs/developer/technical-guide.md
