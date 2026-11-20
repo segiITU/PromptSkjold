@@ -59,6 +59,7 @@ import {
   saveSettings,
   loadConversationRecord,
   saveConversationTokens,
+  saveConversationFileMarks,
   saveSessionConversationPairs,
   moveConversationTokens,
   conversationRecordExists,
@@ -66,6 +67,7 @@ import {
   logFeedback,
   type ConversationRecord,
 } from '../shared/storage';
+import { StandInOrigins, type StandInOrigin } from '../shared/stand-in-origin';
 import { findConflictingPattern } from '../shared/list-conflicts';
 import { findUserSiteHost, loadUserSiteHosts, markUserSiteVerified } from '../shared/user-sites';
 import {
@@ -147,7 +149,10 @@ let conversationUrl = normalizeConversationUrl(window.location.href);
 const sessionPlaceholders = new Set<string>();
 
 /** What storage knows about the conversation on screen. */
-let conversationRecord: ConversationRecord = { tokens: [], originals: {} };
+let conversationRecord: ConversationRecord = { tokens: [], originals: {}, fileTokens: [] };
+
+/** Which of this conversation's stand-ins came only from attached files: those are not offered for reveal. */
+const origins = new StandInOrigins();
 
 /** Unaltered, vault-known tokens last seen on the page. */
 let observedOnPage: string[] = [];
@@ -421,6 +426,7 @@ function watchConversationUrl(): void {
 async function adoptConversation(next: string): Promise<void> {
   if (await conversationRecordExists(next)) {
     sessionPlaceholders.clear();
+    origins.clear();
     filer.reset();
     if (settings?.debug) {
       console.log(`[PG:content] ${next} is a conversation on record; tab ledger cleared`);
@@ -443,6 +449,7 @@ async function loadConversationScope(): Promise<void> {
   if (url !== conversationUrl) return;
 
   conversationRecord = loaded;
+  origins.load(loaded);
   if (!settings?.identityVaultEnabled) {
     // With cross-session memory off the record is the only copy of these
     // originals, and it also carries the numbering the anonymizer continues
@@ -453,6 +460,31 @@ async function loadConversationScope(): Promise<void> {
     });
   }
   rebuildScope();
+}
+
+/**
+ * Record what this session put into the page, and whether it went in as text or into a file. The map may
+ * also hold entries restored from storage (on the shared "new chat" key those can belong to another tab's
+ * draft), and those are not ours to persist or file.
+ */
+function noteEmitted(anonymizedText: string, origin: StandInOrigin): void {
+  const emitted: string[] = [];
+  for (const [replacement] of entityMap.entries()) {
+    if (!anonymizedText.includes(replacement)) continue;
+    sessionPlaceholders.add(replacement);
+    emitted.push(replacement);
+  }
+  // Text reveals the identity in either form, so the other form of the same vault record counts as text too.
+  origins.note(origin === 'text' ? emitted.flatMap(vaultForms) : emitted, origin);
+}
+
+/** A token plus the other form of the vault record it belongs to, if any. */
+function vaultForms(token: string): string[] {
+  const record = settings?.identityVaultEnabled
+    ? identityVault.records.find((candidate) => candidate.placeholder === token || candidate.syntheticValue === token)
+    : undefined;
+  if (!record) return [token];
+  return [...new Set([token, record.placeholder, ...(record.syntheticValue ? [record.syntheticValue] : [])])];
 }
 
 /** This page session's ledger as `token -> original` pairs. */
@@ -473,6 +505,7 @@ function rebuildScope(): void {
     observed: observedOnPage,
     vault: identityVault,
     vaultEnabled: settings?.identityVaultEnabled ?? false,
+    withheld: origins.withheld(),
   });
   refreshBanners();
 }
@@ -684,6 +717,7 @@ async function recordEmittedTokens(): Promise<void> {
   } else {
     await saveSessionConversationPairs(url, entries);
   }
+  await saveConversationFileMarks(url, origins.marksToStore(), settings?.identityVaultEnabled ?? false);
   filer.noteFiled(url, tokens);
 
   // The send that follows a paste is what renames the conversation, so this
@@ -781,6 +815,8 @@ function makePreviewResolverFactory(
  * composer; a submit review replaces the composer text and sends it.
  */
 interface ReviewSink {
+  /** Where the reviewed text goes. Stand-ins put into an attached file are not offered for reveal. Default: text. */
+  origin?: StandInOrigin;
   original(text: string): void;
   anonymized(text: string, replacements?: Replacement[]): void;
   /** Takes the approved items instead of replacing them in the text (images are blacked out, not rewritten). */
@@ -902,15 +938,7 @@ function showReviewOverlay(
 
         sink.anonymized(anonymizedText, replacements);
 
-        // Record what this session put into the page. The map may also hold
-        // entries restored from storage — on the shared "new chat" key those
-        // can belong to another tab's draft — and those are not ours to
-        // persist or file.
-        for (const [replacement] of entityMap.entries()) {
-          if (anonymizedText.includes(replacement)) {
-            sessionPlaceholders.add(replacement);
-          }
-        }
+        noteEmitted(anonymizedText, sink.origin ?? 'text');
 
         // The ledger just grew, so what may be resolved on this page grew
         // with it — before anything has been written anywhere.
@@ -1131,9 +1159,7 @@ async function anonymizeForTextCopy(text: string, approved: PiiSpan[]): Promise<
     anonymizedText = result.text;
     replacements = result.replacements;
   }
-  for (const [replacement] of entityMap.entries()) {
-    if (anonymizedText.includes(replacement)) sessionPlaceholders.add(replacement);
-  }
+  noteEmitted(anonymizedText, 'file');
   rebuildScope();
   void recordEmittedTokens();
   return replacements;
@@ -1272,6 +1298,7 @@ const attachmentInterceptor = new AttachmentInterceptor({
       // A name with personal data is reviewed in the same overlay, in front of the text.
       const joined = joinNameAndBody(t('ov.fileNameLabel'), file.name, nameSpans, text, spans);
       const sink: ReviewSink = {
+        origin: 'file',
         original: () => resolve(file),
         anonymized: (_text, replacements) => {
           buildReplacedFile(file, kind, text, joined.bodyReplacements(replacements ?? []), joined.fileName(replacements ?? [])).then(resolve, (error) => {

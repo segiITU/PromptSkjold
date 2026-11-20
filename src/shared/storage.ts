@@ -240,6 +240,14 @@ const LEGACY_ENTITY_MAPS_KEY = 'pg_entity_maps';
  */
 const CONVERSATION_RECORDS_KEY = 'pg_conversation_records';
 
+/**
+ * Per conversation, the replacement tokens that only stood in for content of
+ * an attached file (`url -> token[]`). Those are not offered for reveal. Kept
+ * in `chrome.storage.local` with cross-session memory on and in
+ * `chrome.storage.session` with it off, like the records themselves.
+ */
+const FILE_TOKENS_KEY = 'pg_conversation_file_tokens';
+
 /** Legacy record shape: replacement token → original value. */
 export interface StoredEntityMap {
   [placeholder: string]: string;
@@ -257,6 +265,8 @@ export interface StoredEntityMap {
 export interface ConversationRecord {
   tokens: string[];
   originals: StoredEntityMap;
+  /** Tokens that only stood in for content of an attached file; never revealed. */
+  fileTokens: string[];
 }
 
 /** A stored record in either shape. */
@@ -321,10 +331,12 @@ function originalsOf(record: StoredConversationRecord | undefined): StoredEntity
 export async function loadConversationRecord(
   conversationUrl: string,
 ): Promise<ConversationRecord> {
-  const [durable, session, legacy] = await Promise.all([
+  const [durable, session, legacy, durableFile, sessionFile] = await Promise.all([
     readRecords(chrome.storage.local, CONVERSATION_RECORDS_KEY),
     readRecords(sessionArea(), CONVERSATION_RECORDS_KEY),
     readRecords(chrome.storage.local, LEGACY_ENTITY_MAPS_KEY),
+    readRecords(chrome.storage.local, FILE_TOKENS_KEY),
+    readRecords(sessionArea(), FILE_TOKENS_KEY),
   ]);
 
   const shapes = [durable[conversationUrl], session[conversationUrl], legacy[conversationUrl]];
@@ -335,7 +347,46 @@ export async function loadConversationRecord(
     originals = { ...originals, ...originalsOf(shape) };
   }
 
-  return { tokens: [...tokens], originals };
+  const fileTokens = new Set([
+    ...listOf(durableFile[conversationUrl]),
+    ...listOf(sessionFile[conversationUrl]),
+  ]);
+  return { tokens: [...tokens], originals, fileTokens: [...fileTokens] };
+}
+
+function listOf(record: StoredConversationRecord | undefined): string[] {
+  return Array.isArray(record) ? record.filter((token): token is string => typeof token === 'string') : [];
+}
+
+/**
+ * Mark tokens of a conversation as standing in for an attached file (`add`),
+ * or drop that mark because the same token went in as text (`remove`, in both
+ * storage areas). `durable` follows the cross-session memory setting.
+ */
+export async function saveConversationFileMarks(
+  conversationUrl: string,
+  marks: { add: Iterable<string>; remove: Iterable<string> },
+  durable: boolean,
+): Promise<void> {
+  const add = [...marks.add];
+  const remove = new Set(marks.remove);
+  const target = durable ? chrome.storage.local : sessionArea();
+  const other = durable ? sessionArea() : chrome.storage.local;
+  for (const area of [target, other]) {
+    if (!area) continue;
+    const records = await readRecords(area, FILE_TOKENS_KEY);
+    const before = listOf(records[conversationUrl]);
+    const next = new Set(before.filter((token) => !remove.has(token)));
+    if (area === target) for (const token of add) if (!remove.has(token)) next.add(token);
+    if (next.size === before.length && before.every((token) => next.has(token))) continue;
+    if (next.size === 0) delete records[conversationUrl];
+    else records[conversationUrl] = [...next];
+    try {
+      await area.set({ [FILE_TOKENS_KEY]: records });
+    } catch {
+      // Without the mark a file's stand-in may be offered for reveal; nothing is exposed.
+    }
+  }
 }
 
 /**
@@ -426,6 +477,30 @@ export async function moveConversationTokens(
 
   await moveWithin(chrome.storage.local, moving, fromUrl, toUrl);
   await moveWithin(sessionArea(), moving, fromUrl, toUrl);
+  await moveFileMarks(chrome.storage.local, moving, fromUrl, toUrl);
+  await moveFileMarks(sessionArea(), moving, fromUrl, toUrl);
+}
+
+async function moveFileMarks(
+  area: chrome.storage.StorageArea | null,
+  tokens: string[],
+  fromUrl: string,
+  toUrl: string,
+): Promise<void> {
+  if (!area) return;
+  const records = await readRecords(area, FILE_TOKENS_KEY);
+  const source = listOf(records[fromUrl]);
+  const present = source.filter((token) => tokens.includes(token));
+  if (present.length === 0) return;
+  records[toUrl] = [...new Set([...listOf(records[toUrl]), ...present])];
+  const remaining = source.filter((token) => !present.includes(token));
+  if (remaining.length === 0) delete records[fromUrl];
+  else records[fromUrl] = remaining;
+  try {
+    await area.set({ [FILE_TOKENS_KEY]: records });
+  } catch {
+    // The marks stay where they were: a file's stand-in may be offered for reveal, nothing more.
+  }
 }
 
 async function moveWithin(
@@ -504,6 +579,8 @@ export async function clearEntityMaps(conversationUrl?: string): Promise<void> {
     [chrome.storage.local, CONVERSATION_RECORDS_KEY],
     [chrome.storage.local, LEGACY_ENTITY_MAPS_KEY],
     [sessionArea(), CONVERSATION_RECORDS_KEY],
+    [chrome.storage.local, FILE_TOKENS_KEY],
+    [sessionArea(), FILE_TOKENS_KEY],
   ];
 
   for (const [area, key] of areas) {

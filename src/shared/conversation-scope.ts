@@ -56,6 +56,12 @@ export interface ScopeSources {
   vault: IdentityVaultData;
   /** Honours the `identityVaultEnabled` setting. */
   vaultEnabled: boolean;
+  /**
+   * Tokens that only stood in for content of an attached file. They are never
+   * offered for reveal, whichever source admitted them, and neither is the
+   * other form of the same vault record.
+   */
+  withheld?: Iterable<string>;
 }
 
 /** What a page may resolve, and how. */
@@ -123,6 +129,11 @@ export function buildConversationScope(sources: ScopeSources): ConversationScope
     if (!tolerant.has(key)) strictOnly.add(key);
   }
 
+  for (const token of withheldForms(sources.withheld ?? [], vault, vaultEnabled)) {
+    delete scoped[token];
+    strictOnly.delete(token);
+  }
+
   const entityMap = new EntityMap(scoped);
   const options = strictOnly.size > 0 ? { strictOnly } : {};
   // Synthetic stand-ins carry no placeholder shape, so the cheap gate has to
@@ -137,6 +148,22 @@ export function buildConversationScope(sources: ScopeSources): ConversationScope
     mightResolve: (text) =>
       hasPotentialPlaceholderShape(text) || literalKeys.some((key) => text.includes(key)),
   };
+}
+
+/** Every form of the withheld tokens: each one, plus both forms of the vault record it belongs to. */
+function withheldForms(tokens: Iterable<string>, vault: IdentityVaultData, vaultEnabled: boolean): Set<string> {
+  const forms = new Set<string>();
+  for (const token of tokens) {
+    forms.add(token);
+    if (!vaultEnabled) continue;
+    const record = vault.records.find(
+      (candidate) => candidate.placeholder === token || candidate.syntheticValue === token,
+    );
+    if (!record) continue;
+    forms.add(record.placeholder);
+    if (record.syntheticValue) forms.add(record.syntheticValue);
+  }
+  return forms;
 }
 
 /**

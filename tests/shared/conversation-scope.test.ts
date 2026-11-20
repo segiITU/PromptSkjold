@@ -167,6 +167,42 @@ describe('tolerance is bought with evidence', () => {
   });
 });
 
+describe('stand-ins that came from an attached file', () => {
+  it('are never resolved, whichever source admitted them', () => {
+    const vault = vaultWith(vaultRecord('[PERSON_2]', 'Mette Holm'));
+    const scope = buildConversationScope(sources({
+      recordTokens: ['[PERSON_2]'],
+      ledger: { '[PERSON_2]': 'Mette Holm' },
+      observed: ['[PERSON_2]'],
+      vault,
+      withheld: ['[PERSON_2]'],
+    }));
+    expect(scope.has('[PERSON_2]')).toBe(false);
+    expect(scope.resolve('Svar til [PERSON_2].').matches).toEqual([]);
+  });
+
+  it('still resolve the text stand-ins in the same reply', () => {
+    const scope = buildConversationScope(sources({
+      ledger: { '[PERSON_1]': 'Sebastian Gilson', '[EMAIL_1]': 'mette@syntetisk-firma.test' },
+      withheld: ['[EMAIL_1]'],
+    }));
+    const result = scope.resolve('[PERSON_1] skrev til [EMAIL_1].');
+    expect(result.matches.map((m) => m.originalText)).toEqual(['Sebastian Gilson']);
+    expect(result.deAnonText).toBe('Sebastian Gilson skrev til [EMAIL_1].');
+  });
+
+  it('withhold the other form of the same vault record too', () => {
+    const scope = buildConversationScope(sources({
+      recordTokens: ['[PERSON_3]'],
+      vault: vaultWith(vaultRecord('[PERSON_3]', 'Rói í Dali', { synthetic: 'Mads Askelvig' })),
+      withheld: ['[PERSON_3]'],
+    }));
+    expect(scope.has('Mads Askelvig')).toBe(false);
+    expect(scope.resolve('Mads Askelvig svarede.').matches).toEqual([]);
+    expect(scope.size).toBe(0);
+  });
+});
+
 describe('cheap pre-gate', () => {
   it('rules out text that cannot contain anything resolvable', () => {
     const scope = buildConversationScope(sources({

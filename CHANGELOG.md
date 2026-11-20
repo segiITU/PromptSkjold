@@ -46,6 +46,7 @@ The first release of PromptSkjold, the Danish and English fork of Privacy Guardr
 - If the extension cannot start on a page, a chip stays on the page until you reload it.
 - The status shows when the local AI check did not cover all of the text.
 - The offer to restore original values after you copy is only shown when you actually copied, so a page script cannot trigger it.
+- Replacements made in an attached file are not revealed in replies. A reply that only quotes them gets no "Vis originaler" banner and no offer to copy the originals; a reply that also quotes replacements from pasted or typed text reveals only those.
 - The "Marker som personoplysning" box no longer jumps up and down while you select text in the review. It opens once you let go of the mouse and keeps the same size whatever you select.
 
 ### Your own sites and built-in sites

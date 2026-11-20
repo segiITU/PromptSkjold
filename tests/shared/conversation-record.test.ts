@@ -5,6 +5,7 @@ import {
   moveConversationTokens,
   ownedEntries,
   saveConversationTokens,
+  saveConversationFileMarks,
   saveSessionConversationPairs,
 } from '../../src/shared/storage';
 
@@ -93,6 +94,7 @@ describe('record shapes', () => {
     await expect(loadConversationRecord(CONVERSATION)).resolves.toEqual({
       tokens: ['[PERSON_1]'],
       originals: { '[PERSON_1]': 'Peter Mayer' },
+      fileTokens: [],
     });
   });
 
@@ -105,6 +107,7 @@ describe('record shapes', () => {
       await expect(loadConversationRecord(CONVERSATION)).resolves.toEqual({
         tokens: [],
         originals: {},
+      fileTokens: [],
       });
     } finally {
       storage.session = saved;
@@ -136,10 +139,12 @@ describe('moveConversationTokens', () => {
     await expect(loadConversationRecord(CONVERSATION)).resolves.toEqual({
       tokens: ['[PERSON_1]'],
       originals: {},
+      fileTokens: [],
     });
     await expect(loadConversationRecord(NEW_CHAT)).resolves.toEqual({
       tokens: [],
       originals: {},
+      fileTokens: [],
     });
   });
 
@@ -161,10 +166,12 @@ describe('moveConversationTokens', () => {
     await expect(loadConversationRecord(CONVERSATION)).resolves.toEqual({
       tokens: ['[PERSON_1]'],
       originals: {},
+      fileTokens: [],
     });
     await expect(loadConversationRecord(NEW_CHAT)).resolves.toEqual({
       tokens: ['[PERSON_9]'],
       originals: {},
+      fileTokens: [],
     });
   });
 
@@ -179,10 +186,12 @@ describe('moveConversationTokens', () => {
     await expect(loadConversationRecord(CONVERSATION)).resolves.toEqual({
       tokens: ['[PERSON_1]'],
       originals: { '[PERSON_1]': 'Peter Mayer' },
+      fileTokens: [],
     });
     await expect(loadConversationRecord(NEW_CHAT)).resolves.toEqual({
       tokens: ['[EMAIL_2]'],
       originals: { '[EMAIL_2]': 'someone-else@example-corp.test' },
+      fileTokens: [],
     });
   });
 
@@ -224,10 +233,12 @@ describe('clearEntityMaps', () => {
     await expect(loadConversationRecord(CONVERSATION)).resolves.toEqual({
       tokens: [],
       originals: {},
+      fileTokens: [],
     });
     await expect(loadConversationRecord(NEW_CHAT)).resolves.toEqual({
       tokens: ['[PERSON_9]'],
       originals: {},
+      fileTokens: [],
     });
   });
 
@@ -241,6 +252,52 @@ describe('clearEntityMaps', () => {
     expect(local.pg_entity_maps).toBeUndefined();
     expect(local.pg_conversation_records).toBeUndefined();
     expect(session.pg_conversation_records).toBeUndefined();
+  });
+});
+
+describe('stand-ins that came from an attached file', () => {
+  it('are marked durably with cross-session memory on, and read back with the record', async () => {
+    await saveConversationTokens(CONVERSATION, ['[PERSON_1]', '[CPR_1]']);
+    await saveConversationFileMarks(CONVERSATION, { add: ['[CPR_1]'], remove: [] }, true);
+
+    const record = await loadConversationRecord(CONVERSATION);
+    expect(record.fileTokens).toEqual(['[CPR_1]']);
+    expect(session.pg_conversation_file_tokens).toBeUndefined();
+  });
+
+  it('stay in session storage with cross-session memory off', async () => {
+    await saveConversationFileMarks(CONVERSATION, { add: ['[CPR_1]'], remove: [] }, false);
+    expect(local.pg_conversation_file_tokens).toBeUndefined();
+    expect((await loadConversationRecord(CONVERSATION)).fileTokens).toEqual(['[CPR_1]']);
+  });
+
+  it('lose their mark in both areas once the same stand-in went in as text', async () => {
+    await saveConversationFileMarks(CONVERSATION, { add: ['[CPR_1]', '[EMAIL_1]'], remove: [] }, true);
+    await saveConversationFileMarks(CONVERSATION, { add: ['[PHONE_1]'], remove: [] }, false);
+    await saveConversationFileMarks(CONVERSATION, { add: [], remove: ['[EMAIL_1]', '[PHONE_1]'] }, true);
+
+    expect((await loadConversationRecord(CONVERSATION)).fileTokens).toEqual(['[CPR_1]']);
+  });
+
+  it('move with their tokens when the site names the conversation', async () => {
+    await saveConversationTokens(NEW_CHAT, ['[CPR_1]', '[PERSON_9]']);
+    await saveConversationFileMarks(NEW_CHAT, { add: ['[CPR_1]', '[PERSON_9]'], remove: [] }, true);
+
+    await moveConversationTokens(NEW_CHAT, CONVERSATION, ['[CPR_1]']);
+
+    expect((await loadConversationRecord(CONVERSATION)).fileTokens).toEqual(['[CPR_1]']);
+    expect((await loadConversationRecord(NEW_CHAT)).fileTokens).toEqual(['[PERSON_9]']);
+  });
+
+  it('are cleared with the conversation', async () => {
+    await saveConversationFileMarks(CONVERSATION, { add: ['[CPR_1]'], remove: [] }, true);
+    await saveConversationFileMarks(NEW_CHAT, { add: ['[CPR_2]'], remove: [] }, false);
+    await clearEntityMaps(CONVERSATION);
+    expect((await loadConversationRecord(CONVERSATION)).fileTokens).toEqual([]);
+    expect((await loadConversationRecord(NEW_CHAT)).fileTokens).toEqual(['[CPR_2]']);
+    await clearEntityMaps();
+    expect(local.pg_conversation_file_tokens).toBeUndefined();
+    expect(session.pg_conversation_file_tokens).toBeUndefined();
   });
 });
 

@@ -69,6 +69,8 @@ For repeated false positives, use the extension settings to add allowlist entrie
 
 On supported chat pages, PromptSkjold watches model responses for placeholders and restores known originals locally where supported. Restoration depends on the local placeholder or vault record still being available. If the model rewrites a placeholder heavily, restoration may be incomplete.
 
+Replacements made in an attached file are not restored in replies. Only replacements from text you pasted or typed are offered by **Vis originaler** (Reveal originals) and by the offer to copy with originals.
+
 ## Canceling A Scan
 
 If a scan is taking too long, use the cancel control. Depending on your settings, the extension may ask whether to paste the original text or drop the pending paste.
