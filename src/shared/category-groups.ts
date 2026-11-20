@@ -4,9 +4,9 @@ export const GROUP_NAMES: readonly GroupName[] = [
   'Identity',
   'Contact',
   'Financial',
-  'Network',
-  'Location',
   'Password',
+  'Location',
+  'Network',
   'Organization',
   'Low-signal',
 ];
@@ -26,12 +26,31 @@ export const GROUP_DEFAULT_ON: Readonly<Record<GroupName, boolean>> = {
   Identity: true,
   Contact: true,
   Financial: true,
-  Network: true,
-  Location: true,
   Password: true,
+  Location: false,
+  Network: false,
+  Organization: false,
+  'Low-signal': false,
+};
+
+/**
+ * The defaults before version 1 of GROUP_DEFAULT_ON. Settings stored without
+ * `groupDefaultsVersion` wrote every group out, so a stored value equal to
+ * this default is taken as never changed and follows the current default.
+ */
+export const LEGACY_GROUP_DEFAULT_ON: Readonly<Record<GroupName, boolean>> = {
+  Identity: true,
+  Contact: true,
+  Financial: true,
+  Password: true,
+  Location: true,
+  Network: true,
   Organization: true,
   'Low-signal': false,
 };
+
+/** Bumped whenever GROUP_DEFAULT_ON changes in a way stored settings should follow. */
+export const GROUP_DEFAULTS_VERSION = 1;
 
 const ENTITY_TO_GROUP: Partial<Record<EntityType, GroupName>> = {};
 for (const [group, types] of Object.entries(GROUP_MEMBERS) as [GroupName, EntityType[]][]) {

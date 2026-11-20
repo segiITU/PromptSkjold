@@ -381,6 +381,8 @@ export interface Settings {
    *  uses the model's low-memory CPU artifact, so this only matters on capable GPUs. */
   nerWebGpuDtype: NerWebGpuDtype;
   groupsEnabled: Record<GroupName, boolean>;
+  /** Which category defaults `groupsEnabled` was saved under (see GROUP_DEFAULTS_VERSION). */
+  groupDefaultsVersion: number;
   /** Default replacement mode applied to records whose own
    *  `replacementMode` matches this. Effectively a global toggle. */
   defaultReplacementMode: ReplacementModeSetting;

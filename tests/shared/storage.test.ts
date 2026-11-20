@@ -257,4 +257,89 @@ describe('settings storage', () => {
       }),
     });
   });
+
+  describe('category defaults', () => {
+    const NEW_DEFAULTS = {
+      Identity: true,
+      Contact: true,
+      Financial: true,
+      Password: true,
+      Location: false,
+      Network: false,
+      Organization: false,
+      'Low-signal': false,
+    };
+
+    test('a new install gets only Identity, Contact, Financial and Password', async () => {
+      (chrome.storage.local.get as jest.Mock).mockResolvedValueOnce({});
+      const settings = await loadSettings();
+      expect(settings.groupsEnabled).toEqual(NEW_DEFAULTS);
+    });
+
+    test('settings saved before the new defaults follow them where the old default was untouched', async () => {
+      // Stored by an earlier build: every group written out, no defaults marker.
+      const legacy = {
+        Identity: true,
+        Contact: true,
+        Financial: true,
+        Network: true,
+        Location: true,
+        Password: true,
+        Organization: true,
+        'Low-signal': false,
+      };
+      const { groupDefaultsVersion: _ignored, ...withoutMarker } = DEFAULT_SETTINGS;
+      (chrome.storage.local.get as jest.Mock).mockResolvedValueOnce({
+        pg_settings: { ...withoutMarker, groupsEnabled: legacy },
+      });
+      const settings = await loadSettings();
+      expect(settings.groupsEnabled).toEqual(NEW_DEFAULTS);
+    });
+
+    test('a group the user changed away from the old default keeps that choice', async () => {
+      const { groupDefaultsVersion: _ignored, ...withoutMarker } = DEFAULT_SETTINGS;
+      (chrome.storage.local.get as jest.Mock).mockResolvedValueOnce({
+        pg_settings: {
+          ...withoutMarker,
+          groupsEnabled: {
+            Identity: false,
+            Contact: true,
+            Financial: true,
+            Network: true,
+            Location: true,
+            Password: false,
+            Organization: true,
+            'Low-signal': true,
+          },
+        },
+      });
+      const settings = await loadSettings();
+      expect(settings.groupsEnabled).toEqual({
+        ...NEW_DEFAULTS,
+        Identity: false,
+        Password: false,
+        'Low-signal': true,
+      });
+    });
+
+    test('choices saved under the new defaults are kept as they are', async () => {
+      (chrome.storage.local.get as jest.Mock).mockResolvedValueOnce({
+        pg_settings: {
+          ...DEFAULT_SETTINGS,
+          groupsEnabled: { ...NEW_DEFAULTS, Network: true, Organization: true },
+        },
+      });
+      const settings = await loadSettings();
+      expect(settings.groupsEnabled).toEqual({ ...NEW_DEFAULTS, Network: true, Organization: true });
+    });
+
+    test('saving stamps the defaults marker so the migration runs once', async () => {
+      const { groupDefaultsVersion: _ignored, ...withoutMarker } = DEFAULT_SETTINGS;
+      (chrome.storage.local.get as jest.Mock).mockResolvedValueOnce({ pg_settings: withoutMarker });
+      await saveSettings({ debug: true });
+      expect(chrome.storage.local.set).toHaveBeenCalledWith({
+        pg_settings: expect.objectContaining({ groupDefaultsVersion: DEFAULT_SETTINGS.groupDefaultsVersion }),
+      });
+    });
+  });
 });

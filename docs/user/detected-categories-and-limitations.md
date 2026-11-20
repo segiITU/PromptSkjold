@@ -12,18 +12,18 @@ Supported beta sites:
 
 ## Categories
 
-| Group | Categories |
-| --- | --- |
-| Identity | `PERSON`, `USERNAME` |
-| Contact | `EMAIL`, `PHONE`, `ADDRESS` |
-| Financial | `CREDIT_CARD`, `IBAN`, `BANK_ACCOUNT`, `SSN` |
-| Network | `IP_ADDRESS` |
-| Location | `LOCATION` |
-| Password | `PASSWORD` |
-| Organization | `ORGANIZATION` |
-| Low-signal | `URL`, `DATE`, `MISC` |
+| Group | Categories | On by default |
+| --- | --- | --- |
+| Identity | `PERSON`, `USERNAME`, `ID_DOCUMENT`, `BIRTH_DATE`, `JOB_TITLE` | Yes |
+| Contact | `EMAIL`, `PHONE`, `ADDRESS` | Yes |
+| Financial (money and ID numbers) | `CREDIT_CARD`, `IBAN`, `BANK_ACCOUNT`, `SSN`, `CPR`, `FINANCIAL_INFO` | Yes |
+| Password | `PASSWORD` | Yes |
+| Location | `LOCATION` | No |
+| Network | `IP_ADDRESS` | No |
+| Organization | `ORGANIZATION` | No |
+| Low-signal | `URL`, `DATE`, `MISC` | No |
 
-Low-signal categories can be noisy and may be disabled by default or tuned in settings.
+Groups that are off by default can be switched on in the popup or on the options page. Low-signal categories can be noisy, so they are best left off unless you need them.
 
 ## What Pattern Detection Handles Best
 

@@ -1,5 +1,5 @@
 import type { LocalAiUnloadTimeoutMs, NerModelKey, NerWebGpuDtype, Settings } from './message-types';
-import { defaultGroupsEnabled } from './category-groups';
+import { defaultGroupsEnabled, GROUP_DEFAULTS_VERSION } from './category-groups';
 
 /** Curated LLM chat URLs where paste interception is active. */
 export const DEFAULT_CURATED_URLS = [
@@ -294,6 +294,7 @@ export const DEFAULT_SETTINGS: Settings = {
   // q4f16 external data keeps the offscreen document around 1 GB while loaded.
   nerWebGpuDtype: 'q4f16',
   groupsEnabled: defaultGroupsEnabled(),
+  groupDefaultsVersion: GROUP_DEFAULTS_VERSION,
   // The vault is enabled by default; consistency across sessions is the
   // primary value-add and the storage cost is negligible.
   // "Remember across conversations" is opt-in: off unless the user switches it on.

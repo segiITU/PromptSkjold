@@ -21,6 +21,7 @@ The first release of PromptSkjold, the Danish and English fork of Privacy Guardr
 - Salary and debt amounts in GBP, NOK, SEK and CHF.
 - Names with particles such as `í`, `van der` or `de` (`Rói í Dali`) are kept as one name.
 - Lowercase text is checked too. Fewer order numbers are taken for phone numbers.
+- Only Identitet, Kontakt, Penge og id-numre and Adgangskoder are checked by default. Netværk, Steder, Organisationer and Svage signaler are off until you switch them on, and a category you have already changed keeps your choice. Adgangskoder is now listed right after Penge og id-numre.
 - Known limits are listed in `docs/user/detected-categories-and-limitations.md`.
 
 ### Files and pictures

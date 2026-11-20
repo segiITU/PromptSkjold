@@ -67,9 +67,9 @@ export const UI: Record<string, Text> = {
     da: 'Klik på puslespils-ikonet i browserens værktøjslinje og vælg nåle-ikonet ved PromptSkjold, så den altid er lige ved hånden.',
     en: "Click the puzzle-piece icon in the browser's toolbar and choose the pin next to PromptSkjold so it is always at hand.",
   },
-  demoFound: { da: '4 følsomme oplysninger fundet', en: '4 sensitive items found' },
+  demoFound: { da: '3 følsomme oplysninger fundet', en: '3 sensitive items found' },
   demoButton: { da: 'Erstat og indsæt', en: 'Replace & paste' },
-  demoReplaced: { da: '4 oplysninger erstattet', en: '4 items replaced' },
+  demoReplaced: { da: '3 oplysninger erstattet', en: '3 items replaced' },
   demoLabel: { da: 'Eksempel på en besked, før og efter', en: 'Example message, before and after' },
   termsLabel: {
     da: 'Jeg har forstået, at PromptSkjold bruges på eget ansvar, og accepterer vilkårene.',
@@ -89,19 +89,20 @@ export const UI: Record<string, Text> = {
 /**
  * The demo sentence, split so the same text can be shown plain, with the found
  * items marked, and with them replaced. `ph` is the placeholder the item gets.
+ * Only categories that are on by default get one (organisations are off).
  */
 export type DemoPart = { t: string; ph?: string };
 export const DEMO: Record<Lang, DemoPart[]> = {
   da: [
     { t: 'Hej, jeg hedder ' }, { t: 'Sebastian Gilson', ph: '[PERSON_1]' },
-    { t: ' og jeg er AI-udvikler hos ' }, { t: 'ermias.ai', ph: '[ORG_1]' },
+    { t: ' og jeg er AI-udvikler hos ' }, { t: 'ermias.ai' },
     { t: '. Mit cpr-nr er ' }, { t: '121212-1212', ph: '[CPR_1]' },
     { t: ' og jeg tjener omkring ' }, { t: '100 kr', ph: '[INDKOMST_1]' },
     { t: ' om måneden - af disse afbetaler jeg 20kr. om måneden til lakridser.' },
   ],
   en: [
     { t: 'Hi, my name is ' }, { t: 'Sebastian Gilson', ph: '[PERSON_1]' },
-    { t: ' and I am an AI developer at ' }, { t: 'ermias.ai', ph: '[ORG_1]' },
+    { t: ' and I am an AI developer at ' }, { t: 'ermias.ai' },
     { t: '. My CPR number is ' }, { t: '121212-1212', ph: '[CPR_1]' },
     { t: ' and I earn about ' }, { t: '100 kr', ph: '[INCOME_1]' },
     { t: ' a month - of this I pay 20 kr. a month for liquorice.' },
@@ -120,8 +121,8 @@ export const FLAG_GROUPS: Array<{ id: GroupName; label: Text; covers: Text }> = 
   { id: 'Identity', label: { da: 'Navne og identitet', en: 'Names and identity' }, covers: { da: 'navne, brugernavne, ID-dokumenter, fødselsdato, stilling', en: 'names, usernames, ID documents, birth date, job title' } },
   { id: 'Contact', label: { da: 'Kontaktoplysninger', en: 'Contact details' }, covers: { da: 'e-mail, telefon, adresse', en: 'email, phone, address' } },
   { id: 'Financial', label: { da: 'Økonomi og CPR', en: 'Money and CPR' }, covers: { da: 'kort, IBAN, kontonumre, CPR, løn', en: 'cards, IBAN, account numbers, CPR, salary' } },
-  { id: 'Location', label: { da: 'Steder', en: 'Places' }, covers: { da: 'byer og lande', en: 'towns and countries' } },
-  { id: 'Organization', label: { da: 'Organisationer', en: 'Organisations' }, covers: { da: 'virksomheder og arbejdspladser', en: 'companies and workplaces' } },
   { id: 'Password', label: { da: 'Adgangskoder og nøgler', en: 'Passwords and keys' }, covers: { da: 'adgangskoder, API-nøgler, tokens', en: 'passwords, API keys, tokens' } },
+  { id: 'Location', label: { da: 'Steder', en: 'Places' }, covers: { da: 'byer og lande', en: 'towns and countries' } },
   { id: 'Network', label: { da: 'Netværk', en: 'Network' }, covers: { da: 'IP-adresser', en: 'IP addresses' } },
+  { id: 'Organization', label: { da: 'Organisationer', en: 'Organisations' }, covers: { da: 'virksomheder og arbejdspladser', en: 'companies and workplaces' } },
 ];

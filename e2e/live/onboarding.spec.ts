@@ -93,7 +93,7 @@ test('the setup controls change the real settings', async () => {
         return [stored.imageCheckEnabled, stored.groupsEnabled.Organization, stored.syntheticLocale];
       }),
     )
-    .toEqual([false, false, 'da']);
+    .toEqual([false, true, 'da']);
   await page.close();
 });
 

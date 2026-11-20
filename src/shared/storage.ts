@@ -1,7 +1,7 @@
 import type { Settings, FeedbackEntry, NerModelKey, NerProviderMode, NerWebGpuDtype, GroupName, AllowlistEntry, BlocklistEntry, CancelDetectionBehavior, LocalAiUnloadTimeoutMs } from './message-types';
 import { ENTITY_TYPES } from './message-types';
 import { DEFAULT_CURATED_URLS, DEFAULT_SETTINGS, LOCAL_AI_UNLOAD_TIMEOUT_CHOICES, NER_WEBGPU_DTYPE_CHOICES, runtimeNerModelKey } from './constants';
-import { GROUP_NAMES, GROUP_DEFAULT_ON } from './category-groups';
+import { GROUP_NAMES, GROUP_DEFAULT_ON, GROUP_DEFAULTS_VERSION, LEGACY_GROUP_DEFAULT_ON } from './category-groups';
 
 const SETTINGS_KEY = 'pg_settings';
 const FEEDBACK_KEY = 'pg_feedback';
@@ -31,11 +31,16 @@ function isNerWebGpuDtype(value: unknown): value is NerWebGpuDtype {
   return (NER_WEBGPU_DTYPE_CHOICES as readonly unknown[]).includes(value);
 }
 
-function normalizeGroupsEnabled(raw: unknown): Record<GroupName, boolean> {
+function normalizeGroupsEnabled(raw: unknown, storedVersion: unknown): Record<GroupName, boolean> {
+  // Before the version marker every group was written out on each save, so a value equal to the
+  // old default cannot be told apart from one never touched: only a value that differs from it
+  // is kept as the user's own choice.
+  const legacy = typeof storedVersion !== 'number' || storedVersion < GROUP_DEFAULTS_VERSION;
   const base: Record<GroupName, boolean> = {} as Record<GroupName, boolean>;
   for (const group of GROUP_NAMES) {
     const stored = raw && typeof raw === 'object' ? (raw as Record<string, unknown>)[group] : undefined;
-    base[group] = typeof stored === 'boolean' ? stored : GROUP_DEFAULT_ON[group];
+    const explicit = typeof stored === 'boolean' && !(legacy && stored === LEGACY_GROUP_DEFAULT_ON[group]);
+    base[group] = explicit ? stored : GROUP_DEFAULT_ON[group];
   }
   return base;
 }
@@ -119,7 +124,8 @@ function normalizeSettings(raw: unknown): Settings {
   if (typeof settings.clipboardInterceptEnabled !== 'boolean') {
     settings.clipboardInterceptEnabled = DEFAULT_SETTINGS.clipboardInterceptEnabled;
   }
-  settings.groupsEnabled = normalizeGroupsEnabled(candidate.groupsEnabled);
+  settings.groupsEnabled = normalizeGroupsEnabled(candidate.groupsEnabled, candidate.groupDefaultsVersion);
+  settings.groupDefaultsVersion = GROUP_DEFAULTS_VERSION;
   settings.groupThresholds = normalizeGroupThresholds(candidate.groupThresholds);
   settings.allowlist = normalizeAllowlist(candidate.allowlist);
   settings.blocklist = normalizeBlocklist(candidate.blocklist);

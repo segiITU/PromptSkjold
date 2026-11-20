@@ -95,14 +95,17 @@ describe('entitiesForGroup', () => {
 // --- Default on/off state ---
 
 describe('GROUP_DEFAULT_ON', () => {
-  test('all groups except Low-signal are on by default', () => {
-    for (const group of GROUP_NAMES) {
-      if (group === 'Low-signal') {
-        expect(GROUP_DEFAULT_ON[group]).toBe(false);
-      } else {
-        expect(GROUP_DEFAULT_ON[group]).toBe(true);
-      }
-    }
+  test('only Identity, Contact, Financial and Password are on by default', () => {
+    expect(GROUP_DEFAULT_ON).toEqual({
+      Identity: true,
+      Contact: true,
+      Financial: true,
+      Password: true,
+      Location: false,
+      Network: false,
+      Organization: false,
+      'Low-signal': false,
+    });
   });
 
   test('defaultGroupsEnabled() returns a copy of defaults', () => {
@@ -119,6 +122,19 @@ describe('GROUP_DEFAULT_ON', () => {
 describe('GROUP_NAMES', () => {
   test('has exactly 8 groups', () => {
     expect(GROUP_NAMES).toHaveLength(8);
+  });
+
+  test('lists the groups that are on by default first, with Password before Network', () => {
+    expect(GROUP_NAMES).toEqual([
+      'Identity',
+      'Contact',
+      'Financial',
+      'Password',
+      'Location',
+      'Network',
+      'Organization',
+      'Low-signal',
+    ]);
   });
 
   test('every group appears in GROUP_MEMBERS', () => {
@@ -175,6 +191,7 @@ describe('filterByGroup', () => {
     const groupsEnabled = defaultGroupsEnabled();
     groupsEnabled['Contact'] = false;
     groupsEnabled['Financial'] = false;
+    groupsEnabled['Network'] = true;
     const result = filterByGroup(spans, groupsEnabled);
     expect(result.map((s) => s.entity_type)).toEqual(['PERSON', 'IP_ADDRESS', 'PASSWORD']);
   });
