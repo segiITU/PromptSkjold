@@ -8,6 +8,7 @@
   import FindingList from './components/FindingList.svelte';
   import ConfidenceSlider from './components/ConfidenceSlider.svelte';
   import MarkOverlay from './components/MarkOverlay.svelte';
+  import { createSelectionGate } from './selection-gate';
 
   let {
     model,
@@ -43,12 +44,28 @@
     return text || null;
   }
 
+  // The mark dialog gets the selection once a mouse drag is finished, not on every move (see selection-gate.ts).
   $effect(() => {
-    function onSelectionChange() {
-      model.setSelectedSnippet(readSelectionFromOriginal());
-    }
+    const gate = createSelectionGate(readSelectionFromOriginal, (snippet) => model.setSelectedSnippet(snippet));
+    const onSelectionChange = () => gate.selectionChange();
+    const onDown = (event: PointerEvent) => {
+      if (event.button === 0) gate.pointerDown();
+    };
+    const onUp = () => gate.pointerUp();
     document.addEventListener('selectionchange', onSelectionChange);
-    return () => document.removeEventListener('selectionchange', onSelectionChange);
+    window.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('pointerup', onUp, true);
+    window.addEventListener('pointercancel', onUp, true);
+    window.addEventListener('mouseup', onUp, true); // in case a page script swallows pointerup
+    window.addEventListener('blur', onUp);
+    return () => {
+      document.removeEventListener('selectionchange', onSelectionChange);
+      window.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('pointerup', onUp, true);
+      window.removeEventListener('pointercancel', onUp, true);
+      window.removeEventListener('mouseup', onUp, true);
+      window.removeEventListener('blur', onUp);
+    };
   });
 
   // The highlighter sweep plays once when the sheet opens, not on every re-render.

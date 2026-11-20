@@ -522,8 +522,10 @@
   padding: 8px 10px;
   font: 400 14px/1.4 var(--f-voice);
   overflow-wrap: anywhere;
-  max-height: 4.5em;
-  overflow: hidden;
+  /* A fixed height (three lines), not a max-height: the dialog is anchored at the bottom, so a box that
+     grew with the selection moved its title up and down while the user was still selecting. */
+  height: 4.5em;
+  overflow-y: auto;
 }
 .pk-types {
   display: flex;
