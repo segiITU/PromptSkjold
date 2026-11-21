@@ -367,6 +367,8 @@ export type ReplacementModeSetting = 'placeholder' | 'synthetic';
 export type ThemeSetting = 'dark' | 'light';
 
 export type CancelDetectionBehavior = 'ask' | 'paste-original' | 'drop';
+
+export type ProtectionMode = 'anonymize' | 'block';
 export type LocalAiUnloadTimeoutMs = 60_000 | 300_000 | 600_000 | 1_800_000 | null;
 
 export interface Settings {
@@ -415,6 +417,11 @@ export interface Settings {
   officeCheckEnabled: boolean;
   /** Language of the fake replacement values. `auto` follows the language of the text. */
   syntheticLocale: 'auto' | 'da' | 'en';
+  /**
+   * What a finding leads to: 'anonymize' offers the review with replacement (default); 'block' holds the
+   * paste, the message or the file and only shows what was found.
+   */
+  protectionMode: ProtectionMode;
 }
 
 /**

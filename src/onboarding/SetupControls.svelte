@@ -12,6 +12,7 @@
 	let officeCheck = $state(false);
 	let groups: Partial<Record<GroupName, boolean>> = $state({});
 	let replaceLanguage: Settings['syntheticLocale'] = $state('auto');
+	let mode: Settings['protectionMode'] = $state('anonymize');
 
 	onMount(() => {
 		void loadSettings().then((settings) => {
@@ -19,6 +20,7 @@
 			officeCheck = settings.officeCheckEnabled;
 			groups = { ...settings.groupsEnabled };
 			replaceLanguage = settings.syntheticLocale;
+			mode = settings.protectionMode;
 		});
 	});
 
@@ -38,6 +40,11 @@
 		await saveSettings({ groupsEnabled: { ...GROUP_DEFAULT_ON, ...groups } as Record<GroupName, boolean> });
 	}
 
+	async function setMode(value: Settings['protectionMode']): Promise<void> {
+		mode = value;
+		await saveSettings({ protectionMode: value });
+	}
+
 	async function setReplaceLanguage(value: Settings['syntheticLocale']): Promise<void> {
 		replaceLanguage = value;
 		await saveSettings({ syntheticLocale: value });
@@ -45,6 +52,16 @@
 </script>
 
 <div class="controls">
+	<h3>{UI.modeTitle[lang]}</h3>
+	<div class="modes" role="radiogroup" aria-label={UI.modeTitle[lang]}>
+		{#each [{ id: 'anonymize', label: UI.modeAnonymize, hint: UI.modeAnonymizeHint }, { id: 'block', label: UI.modeBlock, hint: UI.modeBlockHint }] as const as choice (choice.id)}
+			<label class="mode" class:on={mode === choice.id}>
+				<input type="radio" name="pk-onboarding-mode" value={choice.id} checked={mode === choice.id} onchange={() => setMode(choice.id)} />
+				<span class="copy"><span class="title">{choice.label[lang]}</span><span class="hint">{choice.hint[lang]}</span></span>
+			</label>
+		{/each}
+	</div>
+
 	<div class="row">
 		<div class="copy"><span class="title">{UI.imageCheck[lang]}</span><span class="hint">{UI.imageCheckHint[lang]}</span></div>
 		<Toggle checked={imageCheck} label={UI.imageCheck[lang]} onchange={setImageCheck} />
@@ -77,6 +94,10 @@
 
 <style>
 	.controls { display: flex; flex-direction: column; gap: 2px; }
+	.modes { display: grid; gap: 6px; margin-bottom: 4px; }
+	.mode { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1.5px solid var(--color-border, #d6d3cc); border-radius: 10px; cursor: pointer; }
+	.mode.on { border-color: currentColor; }
+	.mode input { margin-top: 3px; }
 	h3 { margin: 14px 0 4px; font-size: 12px; font-weight: 600; color: var(--color-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 	.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: var(--border-hairline); }
 	.copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

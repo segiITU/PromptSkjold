@@ -9,6 +9,12 @@ export const enOverlay: Record<keyof typeof daOverlay, string> = {
   'ov.closeTitle': 'Cancel. Nothing will be pasted (Esc)',
   'ov.findings': 'Found',
   'ov.paneMarked': 'Your text',
+  'ov.blockedTitle': 'Blocked',
+  'ov.blockedSub': 'PromptSkjold is set to Block only and found personal data.',
+  'ov.blockedPaste': 'The text was not pasted.',
+  'ov.blockedSend': 'The message was not sent.',
+  'ov.blockedFile': 'The file was not attached.',
+  'ov.blockedHow': 'Remove or rewrite the details yourself and try again. If you would rather have them replaced, choose Anonymise in the settings.',
   'ov.resizeTip': 'Drag the edge of a highlight to make it larger or smaller.',
   'ov.resizeHint':
     'Click or Enter switches between Replace and Keep. Shift+arrow moves the end of the highlight by a word, Ctrl+Shift+arrow moves the start. Hold Alt for one character at a time, also when dragging an edge.',

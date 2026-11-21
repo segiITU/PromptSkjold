@@ -4,6 +4,7 @@ import type {
   AllowlistEntry,
   BlocklistEntry,
   CancelDetectionBehavior,
+  ProtectionMode,
   EntityType,
   GroupName,
   LocalAiUnloadTimeoutMs,
@@ -77,6 +78,7 @@ export type OptionsModel = {
   clearUnpinned: () => Promise<number>;
 
   setCancelDetectionBehavior: (value: CancelDetectionBehavior) => Promise<void>;
+  setProtectionMode: (value: ProtectionMode) => Promise<void>;
   setSkipCodeBlocks: (value: boolean) => Promise<void>;
   setSyntheticLocale: (value: Settings['syntheticLocale']) => Promise<void>;
   /** Download and verify the OCR pack, then switch image reading on. Reports progress 0..1. */
@@ -370,6 +372,7 @@ export function createOptionsModel(): OptionsModel {
     },
 
     setCancelDetectionBehavior: (value) => saveAndBroadcast({ cancelDetectionBehavior: value }),
+    setProtectionMode: (value) => saveAndBroadcast({ protectionMode: value }),
     setSkipCodeBlocks: (value) => saveAndBroadcast({ skipCodeBlocks: value }),
     setSyntheticLocale: (value) => saveAndBroadcast({ syntheticLocale: value }),
     setImageCheckEnabled: (value) => saveAndBroadcast({ imageCheckEnabled: value }),

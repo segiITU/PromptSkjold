@@ -12,6 +12,7 @@
     onToggleSpan,
     onDragEdge,
     onStepEdge,
+    showResult = true,
   }: {
     original: ViewParagraph[];
     result: ViewParagraph[];
@@ -21,6 +22,8 @@
     onDragEdge?: (index: number, edge: Edge, to: number, precise: boolean) => void;
     /** Move an edge of finding `index` by a word or a character. True if it changed. */
     onStepEdge?: (index: number, edge: Edge, direction: -1 | 1, unit: 'word' | 'char') => boolean;
+    /** "What will be sent": left out when nothing will be sent (block mode). */
+    showResult?: boolean;
   } = $props();
 
   let letter: HTMLElement | undefined = $state();
@@ -167,6 +170,7 @@
   </div>
 </article>
 
+{#if showResult}
 <article class="pk-paper pk-paper-out" aria-labelledby="pk-h-result">
   <h3 class="pk-paper-h" id="pk-h-result">{$tr('ov.paneResult')}</h3>
   <div class="pk-letter" id="pg-preview">
@@ -181,3 +185,4 @@
     </div>
   {/if}
 </article>
+{/if}

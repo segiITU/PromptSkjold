@@ -68,6 +68,7 @@ import {
   type ConversationRecord,
 } from '../shared/storage';
 import { StandInOrigins, type StandInOrigin } from '../shared/stand-in-origin';
+import { blockedKind, blockedReviewCallbacks, type BlockableSink } from './block-mode';
 import { findConflictingPattern } from '../shared/list-conflicts';
 import { findUserSiteHost, loadUserSiteHosts, markUserSiteVerified } from '../shared/user-sites';
 import {
@@ -814,7 +815,7 @@ function makePreviewResolverFactory(
  * Where the outcome of a review goes. A paste review inserts text into the
  * composer; a submit review replaces the composer text and sends it.
  */
-interface ReviewSink {
+interface ReviewSink extends BlockableSink {
   /** Where the reviewed text goes. Stand-ins put into an attached file are not offered for reveal. Default: text. */
   origin?: StandInOrigin;
   original(text: string): void;
@@ -830,6 +831,8 @@ interface ReviewSink {
 const pasteSink: ReviewSink = {
   original: (text) => interceptor.pasteOriginal(text),
   anonymized: (text) => interceptor.pasteAnonymized(text),
+  // "Kun bloker": nothing is pasted, and nobody is asked whether to paste the original instead.
+  blocked: () => showIndicator(t('ind.pasteBlocked'), NO_PII_INDICATOR_MS),
   cancelled: (originalText) => {
     void chooseAfterExplicitScanCancel().then((decision) => {
       if (decision === 'paste-original') {
@@ -889,6 +892,11 @@ function showReviewOverlay(
     sink.original(originalText);
     return;
   }
+
+  // "Kun bloker": the findings are shown read-only and nothing is inserted, sent or attached.
+  const blocked = settings.protectionMode === 'block';
+  const blockedCallbacks = blocked ? blockedReviewCallbacks(sink, originalText, reviewStillCurrent) : null;
+  if (blocked) options = { ...options, blocked: blockedKind(sink, { paste: pasteSink, submit: submitSink }) };
 
   const overlay = new ReviewOverlay(
     originalText,
@@ -1007,6 +1015,7 @@ function showReviewOverlay(
         const url = chrome.runtime.getURL(`options/options.html?allowlist=${encodeURIComponent(text)}`);
         sendRuntimeMessageBestEffort({ type: 'OPEN_OPTIONS_PAGE', payload: { url } });
       },
+      ...blockedCallbacks,
     },
     (span: PiiSpan) => resolveThreshold(settings, span.entity_type),
     timings,

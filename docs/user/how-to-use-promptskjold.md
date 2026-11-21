@@ -21,6 +21,15 @@ Supported beta sites:
 
 When no supported span is found, the extension allows the paste without showing the full review overlay.
 
+## Anonymise or Block Only
+
+Under **Når der findes personoplysninger** (When personal data is found), in the popup, on the options page and in the welcome guide, you choose what a finding leads to:
+
+- **Anonymisér** (the default): the review opens, and you can replace what was found before the text or file goes on.
+- **Kun bloker** (Block only): the paste is not inserted, the typed message is not sent and the file is not attached. The review shows what was found, marked in your text, with only a close button. Nothing is replaced, and there is no way to send it unchanged. Remove or rewrite the details yourself and try again.
+
+If nothing is found, everything goes through as normal in both modes. If the check cannot run, the message is held as before.
+
 ## Attaching Files and Images
 
 This is on by default. You can switch it off with **Tjek billeder og scannede PDF'er** in the popup (Protect tab) or on the options page. The Danish and English text-recognition data is part of the extension, so nothing is downloaded. Nothing you attach is sent anywhere by PromptSkjold.

@@ -14,6 +14,7 @@ export const enOptions: Record<keyof typeof daOptions, string> = {
   'nav.block': 'Always flagged',
   'nav.vault': 'Saved replacements',
   'nav.cancel': 'Canceled check',
+  'nav.mode': 'Anonymise or block',
   'nav.code': 'Code blocks',
   'nav.synthetic': 'Made-up values',
   'nav.ocr': 'Images and PDF',

@@ -45,6 +45,11 @@ export interface OverlayOptions {
   /** An extra way out, next to the "original" button. Receives the enabled items. */
   extraAction?: { label: string; title?: string };
   notes?: string[];
+  /**
+   * "Kun bloker": what was found is shown read-only and the paste, the message or the file is held. Says
+   * which was held. Only closing is possible: no replacing, no sending unchanged, no extra action.
+   */
+  blocked?: 'paste' | 'send' | 'file';
 }
 
 export interface SpanState {
@@ -168,7 +173,7 @@ export class OverlayModel {
           resolver: this.previewResolverFactory ? this.previewResolverFactory() : null,
           fresh,
           label: (type) => t(`entity.${type}` as MessageKey),
-          resizable: !this.options.image,
+          resizable: !this.options.image && !this.options.blocked,
         }),
     );
     this.mainIndices = derived(this.spanStates, (states) => {
@@ -213,6 +218,7 @@ export class OverlayModel {
   }
 
   toggle(index: number, enabled: boolean): void {
+    if (this.options.blocked) return;
     const before = get(this.spanStates)[index];
     this.spanStates.update((states) => {
       if (!states[index]) return states;
@@ -252,6 +258,7 @@ export class OverlayModel {
   }
 
   retype(index: number, newType: EntityType): void {
+    if (this.options.blocked) return;
     this.spanStates.update((states) => {
       const state = states[index];
       if (!state || state.entityType === newType) return states;
@@ -267,6 +274,7 @@ export class OverlayModel {
   }
 
   openDismissMenu(index: number, anchorRect: DismissMenuState['anchorRect']): void {
+    if (this.options.blocked) return;
     const state = get(this.spanStates)[index];
     if (!state) return;
     this.dismissMenu.set({ index, spanText: state.span.text, anchorRect });
@@ -326,6 +334,7 @@ export class OverlayModel {
   }
 
   addManual(text: string, entityType: EntityType): boolean {
+    if (this.options.blocked) return false;
     const startIdx = this.originalText.indexOf(text);
     if (startIdx === -1) return false;
     const start = stringIndexToByteOffset(this.originalText, startIdx);
@@ -356,7 +365,7 @@ export class OverlayModel {
   }
 
   private applyRange(index: number, range: Range | null): boolean {
-    if (!range) return false;
+    if (!range || this.options.blocked) return false;
     const current = get(this.spanStates)[index];
     if (!current) return false;
     const start = stringIndexToByteOffset(this.originalText, range.start);
@@ -392,6 +401,7 @@ export class OverlayModel {
   }
 
   setThreshold(value: number): void {
+    if (this.options.blocked) return;
     this.confidenceThreshold.set(value);
     this.spanStates.update((states) =>
       states.map((s) =>
@@ -407,7 +417,7 @@ export class OverlayModel {
   }
 
   confirm(): PiiSpan[] {
-    if (this.destroyed) return [];
+    if (this.destroyed || this.options.blocked) return [];
     this.destroyed = true;
     const states = get(this.spanStates);
     const manuals = get(this.manualSpans);
@@ -421,7 +431,7 @@ export class OverlayModel {
 
   /** The extra action chosen: hand over the enabled items, like confirm but with its own callback. */
   extraAction(): PiiSpan[] {
-    if (this.destroyed) return [];
+    if (this.destroyed || this.options.blocked) return [];
     this.destroyed = true;
     const approved = [
       ...get(this.spanStates)
@@ -434,7 +444,7 @@ export class OverlayModel {
   }
 
   pasteOriginal(): void {
-    if (this.destroyed) return;
+    if (this.destroyed || this.options.blocked) return;
     this.destroyed = true;
     this.callbacks.onPasteOriginal();
   }

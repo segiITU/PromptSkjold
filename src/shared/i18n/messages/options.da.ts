@@ -12,6 +12,7 @@ export const daOptions = {
   'nav.block': 'Altid markeret',
   'nav.vault': 'Gemte erstatninger',
   'nav.cancel': 'Afbrudt tjek',
+  'nav.mode': 'Anonymisér eller bloker',
   'nav.code': 'Kodeblokke',
   'nav.synthetic': 'Opdigtede værdier',
   'nav.ocr': 'Billeder og PDF',

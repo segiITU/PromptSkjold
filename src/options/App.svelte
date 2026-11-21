@@ -12,6 +12,7 @@
 	import OcrCard from './components/OcrCard.svelte';
 	import SyntheticLocaleCard from './components/SyntheticLocaleCard.svelte';
 	import PublicSupportCard from './components/PublicSupportCard.svelte';
+	import ProtectionModeCard from './components/ProtectionModeCard.svelte';
 	import SensitivityCard from './components/SensitivityCard.svelte';
 	import SitesCard from './components/SitesCard.svelte';
 	import SystemCompatibilityCard from './components/SystemCompatibilityCard.svelte';
@@ -26,6 +27,7 @@
 	const NAV: ReadonlyArray<{ id: string; label: MessageKey }> = [
 		{ id: 'system-compatibility-section', label: 'nav.system' },
 		{ id: 'sites-section', label: 'nav.sites' },
+		{ id: 'protection-mode-section', label: 'nav.mode' },
 		{ id: 'sensitivity-section', label: 'nav.sens' },
 		{ id: 'allowlist-section', label: 'nav.allow' },
 		{ id: 'blocklist-section', label: 'nav.block' },
@@ -109,6 +111,8 @@
 			/>
 
 			<SitesCard />
+
+			<ProtectionModeCard settings={model.settings} setValue={model.setProtectionMode} />
 
 			<SensitivityCard
 				settings={model.settings}

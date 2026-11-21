@@ -153,6 +153,9 @@ function normalizeSettings(raw: unknown): Settings {
   if (typeof settings.officeCheckEnabled !== 'boolean') {
     settings.officeCheckEnabled = DEFAULT_SETTINGS.officeCheckEnabled;
   }
+  if (settings.protectionMode !== 'anonymize' && settings.protectionMode !== 'block') {
+    settings.protectionMode = DEFAULT_SETTINGS.protectionMode;
+  }
   // Union the stored list with the current defaults so a chat site added in a
   // later release reaches users who already have settings. A stored array
   // otherwise shadows the defaults for good: `isSupportedPageUrl` never

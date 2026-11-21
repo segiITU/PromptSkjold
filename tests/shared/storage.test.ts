@@ -258,6 +258,20 @@ describe('settings storage', () => {
     });
   });
 
+  describe('what happens when personal data is found', () => {
+    test('anonymise is the default', async () => {
+      (chrome.storage.local.get as jest.Mock).mockResolvedValueOnce({});
+      expect((await loadSettings()).protectionMode).toBe('anonymize');
+    });
+
+    test('block-only is kept, anything else falls back to anonymise', async () => {
+      (chrome.storage.local.get as jest.Mock).mockResolvedValueOnce({ pg_settings: { ...DEFAULT_SETTINGS, protectionMode: 'block' } });
+      expect((await loadSettings()).protectionMode).toBe('block');
+      (chrome.storage.local.get as jest.Mock).mockResolvedValueOnce({ pg_settings: { ...DEFAULT_SETTINGS, protectionMode: 'banana' } });
+      expect((await loadSettings()).protectionMode).toBe('anonymize');
+    });
+  });
+
   describe('category defaults', () => {
     const NEW_DEFAULTS = {
       Identity: true,

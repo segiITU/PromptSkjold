@@ -6,6 +6,7 @@
 	import IdentityVaultCard from './IdentityVaultCard.svelte';
 	import ImageCheckToggle from './ImageCheckToggle.svelte';
 	import OfficeCheckToggle from './OfficeCheckToggle.svelte';
+	import ProtectionModeToggle from './ProtectionModeToggle.svelte';
 	import LegalCard from './LegalCard.svelte';
 	import MaintenanceCard from './MaintenanceCard.svelte';
 	import ProtectionStatusCard from './ProtectionStatusCard.svelte';
@@ -40,6 +41,7 @@
 		retryLocalAi={protection.retryLocalAi}
 		retrying={protection.retrying}
 	/>
+	<ProtectionModeToggle />
 	<ImageCheckToggle />
 	<OfficeCheckToggle />
 	<CategoryChipsCard

@@ -407,6 +407,48 @@
   margin: 0 0 12px;
 }
 
+/* "Kun bloker": what was held, and why */
+.pk-blocked {
+  grid-column: 1 / -1;
+  padding: 12px 16px;
+  border: 1.5px solid var(--danger);
+  border-radius: var(--r-sm);
+  background: var(--danger-wash);
+  color: var(--ink);
+  font: 400 14px/1.45 var(--f-ui);
+}
+.pk-blocked strong {
+  display: block;
+  font-weight: 700;
+  color: var(--danger);
+  margin-bottom: 2px;
+}
+.pk-finds-ro {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.pk-finds-ro li {
+  display: grid;
+  gap: 2px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  font: 400 13px/1.35 var(--f-ui);
+}
+.pk-finds-ro .pk-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--c);
+}
+.pk-finds-ro .pk-fi-val {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 /* resizing a finding: a grip on each edge of a highlight in "your text" */
 .pk-paper-tip {
   font: 400 12px/1.35 var(--f-ui);

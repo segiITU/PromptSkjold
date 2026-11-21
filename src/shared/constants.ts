@@ -320,6 +320,7 @@ export const DEFAULT_SETTINGS: Settings = {
   // Excel and PowerPoint files are not read unless the user switches this on (they can be large and slow).
   officeCheckEnabled: false,
   syntheticLocale: 'auto',
+  protectionMode: 'anonymize',
 };
 
 /** Placeholder format for anonymized entities. */

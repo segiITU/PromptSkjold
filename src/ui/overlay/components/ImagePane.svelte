@@ -3,7 +3,8 @@
   import { categoryOf } from '../../../shared/design/categories';
   import type { OverlayModel } from '../overlay-model';
 
-  let { model }: { model: OverlayModel } = $props();
+  /** `readonly`: block mode, the items are only outlined and cannot be switched. */
+  let { model, readonly = false }: { model: OverlayModel; readonly?: boolean } = $props();
 
   // The model lives as long as the overlay, so reading its stores once is safe.
   // svelte-ignore state_referenced_locally
@@ -25,6 +26,7 @@
 </script>
 
 <div class="pk-image-wrap">
+  {#if !readonly}
   <div class="pk-image-tabs" role="group" aria-label={$tr('ov.paneImage')}>
     <button type="button" aria-pressed={active === 'original'} onclick={() => (active = 'original')}
       >{$tr('img.original')}</button
@@ -33,13 +35,16 @@
       >{$tr('img.blacked')}</button
     >
   </div>
+  {/if}
   <div class="pk-image-stage">
     <img src={image.url} alt={$tr('img.alt')} onload={onLoad} />
     {#if natural.width > 0}
       {#each $spanStates as state, index (index)}
         {#each image.boxesFor(state.span) as box}
           {@const style = `left:${pct(box.x0, natural.width)};top:${pct(box.y0, natural.height)};width:${pct(box.x1 - box.x0, natural.width)};height:${pct(box.y1 - box.y0, natural.height)}`}
-          {#if active === 'original'}
+          {#if readonly}
+            <div class={['pg-highlight', 'pk-image-box']} data-cat={categoryOf(state.entityType)} {style} title={state.span.text}></div>
+          {:else if active === 'original'}
             <button
               type="button"
               class={['pg-highlight', 'pk-image-box', !state.enabled && 'pk-off']}

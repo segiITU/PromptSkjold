@@ -9,6 +9,10 @@
   import ConfidenceSlider from './components/ConfidenceSlider.svelte';
   import MarkOverlay from './components/MarkOverlay.svelte';
   import { createSelectionGate } from './selection-gate';
+  import EntityIcon from '../../shared/design/EntityIcon.svelte';
+  import { categoryOf } from '../../shared/design/categories';
+  import type { MessageKey } from '../../shared/i18n/da';
+  import { truncate } from './overlay-model';
 
   let {
     model,
@@ -19,6 +23,11 @@
   // overlay's lifetime, so destructuring its store fields is safe.
   // svelte-ignore state_referenced_locally
   const { notice, totalCount, enabledCount, view, confidenceThreshold, selectedSnippet, spanStates } = model;
+
+  /** "Kun bloker": findings are shown read-only, and closing is the only action. */
+  // svelte-ignore state_referenced_locally
+  const blocked = model.options.blocked;
+  const blockedWhat: MessageKey = blocked === 'paste' ? 'ov.blockedPaste' : blocked === 'send' ? 'ov.blockedSend' : 'ov.blockedFile';
 
   let sheetEl: HTMLElement | undefined = $state();
   let markWrap: HTMLElement | undefined = $state();
@@ -46,6 +55,8 @@
 
   // The mark dialog gets the selection once a mouse drag is finished, not on every move (see selection-gate.ts).
   $effect(() => {
+    // Nothing can be marked in block mode.
+    if (blocked) return;
     const gate = createSelectionGate(readSelectionFromOriginal, (snippet) => model.setSelectedSnippet(snippet));
     const onSelectionChange = () => gate.selectionChange();
     const onDown = (event: PointerEvent) => {
@@ -79,7 +90,7 @@
 
   // Move focus into the dialog so keyboard users start inside it.
   $effect(() => {
-    const btn = shadowRoot.getElementById('pg-confirm-btn') as HTMLElement | null;
+    const btn = shadowRoot.getElementById(blocked ? 'pg-blocked-close' : 'pg-confirm-btn') as HTMLElement | null;
     btn?.focus({ preventScroll: true });
   });
 
@@ -155,20 +166,43 @@
       totalCount={$totalCount}
       timingMs={model.timings?.totalMs}
       onClose={() => model.cancel()}
+      title={blocked ? $tr('ov.blockedTitle') : undefined}
+      subtitle={blocked ? $tr('ov.blockedSub') : undefined}
     />
 
     <div class="pk-body">
       <aside class="pk-finds" aria-label={$tr('ov.findings')}>
         <h3 class="pk-finds-h">{$tr('ov.findings')}</h3>
-        <FindingList {model} />
-        <details class="pk-sens">
-          <summary>{$tr('ov.minConfidence')}</summary>
-          <ConfidenceSlider value={$confidenceThreshold} onChange={(v) => model.setThreshold(v)} />
-        </details>
+        {#if blocked}
+          <ul class="pk-finds-ro">
+            {#each $spanStates as state, i (i)}
+              <li data-cat={categoryOf(state.entityType)}>
+                <span class="pk-kind"><EntityIcon name={categoryOf(state.entityType)} /> {$tr(`entity.${state.entityType}` as MessageKey)}</span>
+                <span class="pk-fi-val" title={state.span.text}>{truncate(state.span.text, 42)}</span>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <FindingList {model} />
+          <details class="pk-sens">
+            <summary>{$tr('ov.minConfidence')}</summary>
+            <ConfidenceSlider value={$confidenceThreshold} onChange={(v) => model.setThreshold(v)} />
+          </details>
+        {/if}
       </aside>
 
       <section class="pk-papers" aria-label={$tr('ov.dialog')}>
-        {#if model.options.image}
+        {#if blocked}
+          <div class="pk-blocked" role="alert">
+            <strong>{$tr(blockedWhat)}</strong>
+            <p>{$tr('ov.blockedHow')}</p>
+          </div>
+          {#if model.options.image}
+            <ImagePane {model} readonly />
+          {:else}
+            <Papers original={$view.original} result={$view.result} anyEnabled={$enabledCount > 0} showResult={false} />
+          {/if}
+        {:else if model.options.image}
           <ImagePane {model} />
         {:else}
           <Papers
@@ -193,6 +227,16 @@
       <p>{$tr('common.disclaimer')}</p>
     </div>
 
+    {#if blocked}
+    <footer class="pk-foot">
+      <div class="pk-foot-left"></div>
+      <div class="pk-foot-right">
+        <button type="button" class="pk-btn pk-btn-primary" id="pg-blocked-close" title="Esc" onclick={() => model.cancel()}
+          >{$tr('common.close')}</button
+        >
+      </div>
+    </footer>
+    {:else}
     <footer class="pk-foot">
       <div class="pk-foot-left">
         <button type="button" class="pk-btn pk-btn-quiet" title="Esc" onclick={() => model.cancel()}
@@ -225,13 +269,14 @@
         >{model.options.confirmLabel ?? $tr('ov.confirm')}</button>
       </div>
     </footer>
+    {/if}
   </div>
 
   {#if $notice}
     <div class="pk-toast pg-toast" role="status" aria-live="polite">{$notice}</div>
   {/if}
 
-  {#if $selectedSnippet}
+  {#if $selectedSnippet && !blocked}
     <div bind:this={markWrap}>
       <MarkOverlay
         snippet={$selectedSnippet}

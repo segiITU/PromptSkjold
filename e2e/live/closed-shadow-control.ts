@@ -3,7 +3,7 @@ import { LiveE2EError } from './classifier';
 import type { LivePhase } from './contracts';
 
 const ALLOWED_CONTROLS: Record<string, ReadonlySet<string>> = {
-  '#pg-review-overlay-host': new Set(['pg-confirm-btn']),
+  '#pg-review-overlay-host': new Set(['pg-confirm-btn', 'pg-blocked-close']),
   '.pg-deanon-host': new Set(['pg-reveal-btn', 'pg-copy-btn']),
   '#pg-clipboard-toast-host': new Set(['pg-clipboard-replace-btn']),
   '#pg-office-notice-host': new Set(['pg-office-enable-btn']),
