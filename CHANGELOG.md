@@ -84,7 +84,8 @@ The first release of PromptSkjold, the Danish and English fork of Privacy Guardr
 
 ### For developers
 
-- Rebuild the WASM after pulling: the Rust crate changed (new CPR, date, IPv6, amount and password rules).
+- Rebuild the WASM after pulling: the Rust crate changed (new CPR, CVR, date, IPv6, amount and password rules).
+- The NER model is chosen at build time with `PROMPTSKJOLD_NER_MODEL=<key>` (default `bardsai-mini`), checked against the model registry in `src/shared/ner-models.json`. `npm run fetch:model`, packaging and the required-asset checks follow it. `docs/developer/model-assets.md` has a step-by-step guide to adding and checking a model.
 - On Windows, the validation and packaging scripts run npm through Node, and there is a WSL option for Rust tests and WASM builds without MSVC. See `docs/developer/building.md`.
 - `npm run check:built-package` checks the security policy in `dist/` and fails on any outside host that has not been reviewed. Release packaging refuses key and certificate files.
 - Evaluation:

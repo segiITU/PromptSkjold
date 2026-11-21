@@ -4,6 +4,7 @@ import {
   NER_DTYPE_FILE_SUFFIX,
   type NerDtype,
   type NerExternalDataAsset,
+  type NerLabelProfile,
   type NerModelDefinition,
   nerModelDefinitionFor,
 } from '../shared/constants';
@@ -276,10 +277,10 @@ const BARDSAI_NER_THRESHOLD_BY_ENTITY_TYPE: Readonly<Record<EntityType, number>>
   MISC: 0.70,
 };
 
-const NER_THRESHOLDS_BY_MODEL: Readonly<Record<NerModelKey, Readonly<Record<EntityType, number>>>> = {
+/** Thresholds per label profile (the registry's "labels"), so a new model with a known label set needs no code. */
+const NER_THRESHOLDS_BY_PROFILE: Readonly<Record<NerLabelProfile, Readonly<Record<EntityType, number>>>> = {
   ai4privacy: NER_THRESHOLD_BY_ENTITY_TYPE,
   bardsai: BARDSAI_NER_THRESHOLD_BY_ENTITY_TYPE,
-  'bardsai-mini': BARDSAI_NER_THRESHOLD_BY_ENTITY_TYPE,
   // HikmaAI shares AI4Privacy's distilbert-base-uncased base, so reuse the
   // same threshold table until benchmark numbers justify tuning.
   hikmaai: NER_THRESHOLD_BY_ENTITY_TYPE,
@@ -988,10 +989,12 @@ function mapTransformerLabelToEntityType(
   label: string | undefined,
   modelKey: NerModelKey
 ): EntityType | null {
-  if (modelKey === 'bardsai' || modelKey === 'bardsai-mini') {
+  // The registry says which label set a model predicts (src/shared/ner-models.json, "labels").
+  const profile = nerModelDefinitionFor(modelKey).labels;
+  if (profile === 'bardsai') {
     return mapBardsAiLabelToEntityType(label);
   }
-  if (modelKey === 'hikmaai') {
+  if (profile === 'hikmaai') {
     return mapHikmaAiLabelToEntityType(label);
   }
   return mapAi4PrivacyLabelToEntityType(label);
@@ -1001,7 +1004,7 @@ export function nerThresholdForEntityType(
   entityType: EntityType,
   modelKey: NerModelKey = DEFAULT_NER_MODEL
 ): number {
-  return NER_THRESHOLDS_BY_MODEL[modelKey][entityType];
+  return NER_THRESHOLDS_BY_PROFILE[nerModelDefinitionFor(modelKey).labels][entityType];
 }
 
 export function passesNerThreshold(

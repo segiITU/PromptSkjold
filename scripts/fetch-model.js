@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 /*
- * Fetch the default Danish/English NER model for the extension build.
+ * Fetch the NER model the extension build packages.
  *
- * Copies the tokenizer and config files that are committed under vendor-data/model/ and downloads the
- * int8 ONNX weights (21.8 MB) from Hugging Face, verifying a pinned SHA-256 before the file is used.
- * Output: generated/models/ner/bardsai-mini-da-en/ (git-ignored; packaged by the webpack build).
+ * The model is the one chosen with PROMPTSKJOLD_NER_MODEL (default bardsai-mini; see
+ * scripts/ner-model-selection.js and src/shared/ner-models.json). For a model with a download in the registry
+ * ("source.download"), the tokenizer and config files committed under its "source.vendorDir" are copied and
+ * the ONNX weights are downloaded from Hugging Face, verifying the pinned SHA-256 before the file is used. A
+ * model without a download names the prepare script that builds its files ("source.prepare").
+ * Output: generated/<assetBasePath>/ (git-ignored; packaged by the webpack build).
  *
- * Usage: node scripts/fetch-model.js [--force]
+ * Usage: [PROMPTSKJOLD_NER_MODEL=<key>] node scripts/fetch-model.js [--force]
  */
 'use strict';
 
@@ -14,15 +17,35 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const https = require('node:https');
 const path = require('node:path');
+const { NER_MODEL_ENV, selectedNerModel } = require('./ner-model-selection');
 
 const ROOT = path.resolve(__dirname, '..');
-const SOURCE_URL =
-  'https://huggingface.co/ermias-ai/da-pii-mini-preview-21m/resolve/main/model_int8mm_embq.onnx';
-const SHA256 = '29dfc1c326b322520107c8ffc69bc38bc66b2311c2db278689588b070f4ff4be';
-const SMALL_FILES_DIR = path.join(ROOT, 'vendor-data', 'model', 'bardsai-mini-da-en');
-const OUT_DIR = path.join(ROOT, 'generated', 'models', 'ner', 'bardsai-mini-da-en');
-const OUT_MODEL = path.join(OUT_DIR, 'onnx', 'model_quantized.onnx');
-const force = process.argv.includes('--force');
+
+/** What fetch:model does for the selected model. */
+function fetchPlan(env = process.env) {
+  const model = selectedNerModel(env);
+  const outDir = path.join(ROOT, model.preparedSourceDir);
+  const download = model.source.download;
+  if (!download) {
+    return {
+      kind: 'prepare',
+      key: model.key,
+      outDir,
+      command: model.source.prepare || null,
+    };
+  }
+  const smallFiles = model.requiredAssets.filter((asset) => asset !== download.to);
+  return {
+    kind: 'download',
+    key: model.key,
+    outDir,
+    url: download.url,
+    sha256: download.sha256,
+    target: path.join(outDir, ...download.to.split('/')),
+    vendorDir: model.source.vendorDir ? path.join(ROOT, ...model.source.vendorDir.split('/')) : null,
+    smallFiles,
+  };
+}
 
 function sha256File(file) {
   return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
@@ -50,30 +73,45 @@ function download(url, dest, redirects = 5) {
   });
 }
 
-async function main() {
-  fs.mkdirSync(path.join(OUT_DIR, 'onnx'), { recursive: true });
-  for (const name of ['config.json', 'tokenizer.json', 'tokenizer_config.json']) {
-    fs.copyFileSync(path.join(SMALL_FILES_DIR, name), path.join(OUT_DIR, name));
+async function main(argv = process.argv.slice(2), env = process.env) {
+  const force = argv.includes('--force');
+  const plan = fetchPlan(env);
+  if (plan.kind === 'prepare') {
+    const how = plan.command ? `Run: ${plan.command}` : 'Its registry entry has no source; prepare the files by hand.';
+    throw new Error(`Model "${plan.key}" has no download; build its files into ${path.relative(ROOT, plan.outDir)}. ${how} (see docs/developer/model-assets.md)`);
   }
 
-  if (!force && fs.existsSync(OUT_MODEL) && sha256File(OUT_MODEL) === SHA256) {
-    console.log(`Model already present and verified: ${path.relative(ROOT, OUT_MODEL)}`);
+  fs.mkdirSync(path.dirname(plan.target), { recursive: true });
+  if (plan.vendorDir) {
+    for (const name of plan.smallFiles) {
+      const to = path.join(plan.outDir, ...name.split('/'));
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      fs.copyFileSync(path.join(plan.vendorDir, ...name.split('/')), to);
+    }
+  }
+
+  if (!force && fs.existsSync(plan.target) && sha256File(plan.target) === plan.sha256) {
+    console.log(`Model "${plan.key}" already present and verified: ${path.relative(ROOT, plan.target)}`);
     return;
   }
 
-  const tmp = `${OUT_MODEL}.download`;
-  console.log(`Downloading ${SOURCE_URL}`);
-  await download(SOURCE_URL, tmp);
+  const tmp = `${plan.target}.download`;
+  console.log(`Downloading ${plan.url}`);
+  await download(plan.url, tmp);
   const actual = sha256File(tmp);
-  if (actual !== SHA256) {
+  if (actual !== plan.sha256) {
     fs.rmSync(tmp, { force: true });
-    throw new Error(`Checksum mismatch for the downloaded model.\n  expected ${SHA256}\n  actual   ${actual}`);
+    throw new Error(`Checksum mismatch for the downloaded model.\n  expected ${plan.sha256}\n  actual   ${actual}`);
   }
-  fs.renameSync(tmp, OUT_MODEL);
-  console.log(`Model ready: ${path.relative(ROOT, OUT_MODEL)} (sha256 ${SHA256.slice(0, 12)}...)`);
+  fs.renameSync(tmp, plan.target);
+  console.log(`Model "${plan.key}" ready: ${path.relative(ROOT, plan.target)} (sha256 ${plan.sha256.slice(0, 12)}...)`);
 }
 
-main().catch((error) => {
-  console.error(error.message);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(error.message);
+    process.exit(1);
+  });
+}
+
+module.exports = { NER_MODEL_ENV, fetchPlan, main };

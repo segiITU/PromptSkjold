@@ -113,7 +113,7 @@ export async function runPreflight(
     throw new LiveE2EError(
       'harness-error',
       'preflight',
-      `The selected extension build does not contain required BardsAI assets: ${missingBuiltAssets.join(', ')}`,
+      `The selected extension build does not contain the required model assets: ${missingBuiltAssets.join(', ')}`,
     );
   }
 

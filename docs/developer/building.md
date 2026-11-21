@@ -111,6 +111,8 @@ generated/models/ner/bardsai-mini-da-en/
 
 Webpack copies those files into `dist/models/ner/bardsai-mini-da-en/` and copies the CPU/WASM ONNX Runtime Web files into `dist/vendor/onnxruntime-web/`.
 
+That is the default model. To build with another registered model, set `PROMPTSKJOLD_NER_MODEL=<key>` (see `docs/developer/model-assets.md`); the paths above then follow that model.
+
 See `docs/developer/model-assets.md` for source download, conversion, and licensing notes.
 
 ## Checks And Tests

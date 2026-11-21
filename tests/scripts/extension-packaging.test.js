@@ -183,7 +183,7 @@ describe('extension NER asset packaging', () => {
     compiler.runHook('beforeRun');
 
     expect(compiler.warnings).toHaveLength(1);
-    expect(compiler.warnings[0]).toContain('Prepared transformer NER model assets are missing');
+    expect(compiler.warnings[0]).toContain('Prepared transformer NER model assets for "bardsai-mini" are missing');
     expect(compiler.warnings[0]).toContain('bardsai-mini-da-en');
   });
 
@@ -198,7 +198,7 @@ describe('extension NER asset packaging', () => {
     plugin.apply(compiler);
 
     expect(() => compiler.runHook('beforeRun')).toThrow(
-      /Prepared transformer NER model assets are missing/
+      /Prepared transformer NER model assets for "bardsai-mini" are missing/
     );
   });
 

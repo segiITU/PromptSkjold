@@ -1,6 +1,6 @@
 import type { Settings, FeedbackEntry, NerModelKey, NerProviderMode, NerWebGpuDtype, GroupName, AllowlistEntry, BlocklistEntry, CancelDetectionBehavior, LocalAiUnloadTimeoutMs } from './message-types';
 import { ENTITY_TYPES } from './message-types';
-import { DEFAULT_CURATED_URLS, DEFAULT_SETTINGS, LOCAL_AI_UNLOAD_TIMEOUT_CHOICES, NER_WEBGPU_DTYPE_CHOICES, runtimeNerModelKey } from './constants';
+import { DEFAULT_CURATED_URLS, DEFAULT_SETTINGS, LOCAL_AI_UNLOAD_TIMEOUT_CHOICES, NER_MODELS, NER_WEBGPU_DTYPE_CHOICES, runtimeNerModelKey } from './constants';
 import { GROUP_NAMES, GROUP_DEFAULT_ON, GROUP_DEFAULTS_VERSION, LEGACY_GROUP_DEFAULT_ON } from './category-groups';
 
 const SETTINGS_KEY = 'pg_settings';
@@ -24,7 +24,7 @@ function isNerProviderMode(value: unknown): value is NerProviderMode {
 }
 
 function isNerModelKey(value: unknown): value is NerModelKey {
-  return value === 'ai4privacy' || value === 'bardsai' || value === 'bardsai-mini' || value === 'hikmaai';
+  return NER_MODELS.some((model) => model.key === value);
 }
 
 function isNerWebGpuDtype(value: unknown): value is NerWebGpuDtype {

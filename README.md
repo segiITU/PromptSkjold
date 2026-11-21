@@ -133,7 +133,7 @@ Model-free pull-request checks (unit tests, Rust tests, type checks, permission 
 npm run validate:ci
 ```
 
-To use a different model, see [`docs/developer/model-assets.md`](docs/developer/model-assets.md).
+To build with a different model, set `PROMPTSKJOLD_NER_MODEL=<key>` for `npm run fetch:model` and `npm run build:ext`. The step-by-step guide to choosing, adding and checking a model is in [`docs/developer/model-assets.md`](docs/developer/model-assets.md#choosing-the-model-at-build-time).
 
 ### Repository layout
 

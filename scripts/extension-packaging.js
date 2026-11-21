@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { NER_MODEL_ENV, selectedNerModel } = require('./ner-model-selection');
 
 const PREPARED_MODEL_SOURCE_DIR = path.join('generated', 'models', 'ner', 'ai4privacy');
 const PREPARED_BARDSAI_MODEL_SOURCE_DIR = path.join(
@@ -11,17 +12,13 @@ const PREPARED_BARDSAI_MODEL_SOURCE_DIR = path.join(
 const PACKAGED_MODEL_DIR = 'models/ner/ai4privacy';
 const PACKAGED_BARDSAI_MODEL_DIR = 'models/ner/bardsai-eu-pii-anonimization-multilang';
 const PACKAGED_ONNX_RUNTIME_DIR = 'vendor/onnxruntime-web';
-const PREPARED_MINI_MODEL_SOURCE_DIR = path.join('generated', 'models', 'ner', 'bardsai-mini-da-en');
-const PACKAGED_MINI_MODEL_DIR = 'models/ner/bardsai-mini-da-en';
-const ACTIVE_PREPARED_MODEL_SOURCE_DIR = PREPARED_MINI_MODEL_SOURCE_DIR;
-const ACTIVE_PACKAGED_MODEL_DIR = PACKAGED_MINI_MODEL_DIR;
-
-const REQUIRED_MODEL_ASSETS = [
-  'config.json',
-  'tokenizer.json',
-  'tokenizer_config.json',
-  path.join('onnx', 'model_quantized.onnx'),
-];
+// The model this build packages: PROMPTSKJOLD_NER_MODEL=<key>, default bardsai-mini (scripts/ner-model-selection.js).
+// These constants follow the environment of the process that loaded this module; the functions below take
+// an explicit env for tests and tools.
+const ACTIVE_MODEL = selectedNerModel(process.env);
+const ACTIVE_PREPARED_MODEL_SOURCE_DIR = ACTIVE_MODEL.preparedSourceDir;
+const ACTIVE_PACKAGED_MODEL_DIR = ACTIVE_MODEL.packagedDir;
+const REQUIRED_MODEL_ASSETS = ACTIVE_MODEL.requiredAssets.map((asset) => path.join(...asset.split('/')));
 
 // Conversion inputs/intermediates and inactive artifacts that may sit next to
 // the prepared model assets but must never ship in the extension.
@@ -69,12 +66,13 @@ function resolveFromRoot(rootDir, relativePath) {
   return path.resolve(rootDir, relativePath);
 }
 
-function missingPreparedModelAssets(rootDir = process.cwd()) {
-  const sourceRoot = resolveFromRoot(rootDir, ACTIVE_PREPARED_MODEL_SOURCE_DIR);
-  return REQUIRED_MODEL_ASSETS.filter((relativePath) => {
-    const candidate = path.join(sourceRoot, relativePath);
+function missingPreparedModelAssets(rootDir = process.cwd(), env = process.env) {
+  const model = selectedNerModel(env);
+  const sourceRoot = resolveFromRoot(rootDir, model.preparedSourceDir);
+  return model.requiredAssets.filter((relativePath) => {
+    const candidate = path.join(sourceRoot, ...relativePath.split('/'));
     return !fs.existsSync(candidate) || !fs.statSync(candidate).isFile();
-  }).map(toPosixPath);
+  });
 }
 
 function missingOnnxRuntimeAssets(rootDir = process.cwd()) {
@@ -85,19 +83,26 @@ function missingOnnxRuntimeAssets(rootDir = process.cwd()) {
   });
 }
 
-function modelAssetStatusMessage(missingAssets) {
+function modelAssetStatusMessage(missingAssets, env = process.env) {
+  const model = selectedNerModel(env);
   return [
-    'Prepared transformer NER model assets are missing, so the extension build will package regex/fixture NER support only.',
-    `Missing from ${ACTIVE_PREPARED_MODEL_SOURCE_DIR}: ${missingAssets.join(', ')}.`,
-    'Place the model files in that directory (see FORK_NOTES.md) before building to package the local model.',
+    `Prepared transformer NER model assets for "${model.key}" are missing, so the extension build will package regex/fixture NER support only.`,
+    `Missing from ${model.preparedSourceDir}: ${missingAssets.join(', ')}.`,
+    'Run npm run fetch:model (or the prepare script it names) before building to package the local model; see docs/developer/model-assets.md.',
   ].join(' ');
 }
 
+/** Webpack DefinePlugin values: the extension's default model is the one this build packages. */
+function nerModelDefines(env = process.env) {
+  return { __PROMPTSKJOLD_NER_MODEL__: JSON.stringify(selectedNerModel(env).key) };
+}
+
 function getNerAssetCopyPatterns(rootDir = process.cwd(), env = process.env) {
+  const model = selectedNerModel(env);
   return [
     {
-      from: resolveFromRoot(rootDir, ACTIVE_PREPARED_MODEL_SOURCE_DIR),
-      to: ACTIVE_PACKAGED_MODEL_DIR,
+      from: resolveFromRoot(rootDir, model.preparedSourceDir),
+      to: model.packagedDir,
       noErrorOnMissing: true,
       globOptions: { ignore: EXCLUDED_MODEL_ASSET_GLOBS },
     },
@@ -112,6 +117,7 @@ class LocalNerAssetsPlugin {
   constructor(options = {}) {
     this.rootDir = options.rootDir || process.cwd();
     this.requirePreparedModel = Boolean(options.requirePreparedModel);
+    this.env = options.env || process.env;
   }
 
   apply(compiler) {
@@ -123,10 +129,10 @@ class LocalNerAssetsPlugin {
         );
       }
 
-      const missingModelAssets = missingPreparedModelAssets(this.rootDir);
+      const missingModelAssets = missingPreparedModelAssets(this.rootDir, this.env);
       if (missingModelAssets.length === 0) return;
 
-      const message = modelAssetStatusMessage(missingModelAssets);
+      const message = modelAssetStatusMessage(missingModelAssets, this.env);
       if (this.requirePreparedModel) {
         throw new Error(message);
       }
@@ -147,6 +153,8 @@ class LocalNerAssetsPlugin {
 }
 
 module.exports = {
+  NER_MODEL_ENV,
+  nerModelDefines,
   ACTIVE_PACKAGED_MODEL_DIR,
   ACTIVE_PREPARED_MODEL_SOURCE_DIR,
   EXCLUDED_MODEL_ASSET_GLOBS,

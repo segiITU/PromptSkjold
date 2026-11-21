@@ -3,9 +3,11 @@ const CopyPlugin = require('copy-webpack-plugin');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
 const sveltePreprocess = require('svelte-preprocess');
+const { DefinePlugin } = require('webpack');
 const {
   LocalNerAssetsPlugin,
   getNerAssetCopyPatterns,
+  nerModelDefines,
 } = require('./scripts/extension-packaging');
 const { renderTermsHtml } = require('./scripts/terms-html');
 
@@ -123,6 +125,9 @@ module.exports = (_env = {}) => {
       new MiniCssExtractPlugin({
         filename: '[name].css',
       }),
+
+      // The extension's default model is the one this build packages (PROMPTSKJOLD_NER_MODEL).
+      new DefinePlugin(nerModelDefines()),
 
       new LocalNerAssetsPlugin({
         rootDir: __dirname,

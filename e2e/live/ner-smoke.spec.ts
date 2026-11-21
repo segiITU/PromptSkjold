@@ -4,7 +4,11 @@ import { expect, test } from '@playwright/test';
 import { clickExtensionShadowControl } from './closed-shadow-control';
 import { ExtensionHarness } from './harness';
 
-test.skip(!existsSync(path.resolve('dist/models/ner/bardsai-mini-da-en/onnx/model_quantized.onnx')),
+// The model this build packages (PROMPTSKJOLD_NER_MODEL, default bardsai-mini).
+const packaging = require('../../scripts/extension-packaging') as { ACTIVE_PACKAGED_MODEL_DIR: string; REQUIRED_MODEL_ASSETS: string[] };
+const packagedModel = packaging.REQUIRED_MODEL_ASSETS.find((asset) => asset.endsWith('.onnx')) ?? 'onnx/model_quantized.onnx';
+
+test.skip(!existsSync(path.resolve('dist', packaging.ACTIVE_PACKAGED_MODEL_DIR, packagedModel)),
   'Real NER smoke tests require the packaged model; model-free CI still verifies failure and pattern-only paths.');
 
 /**

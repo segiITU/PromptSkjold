@@ -1,0 +1,96 @@
+{
+  "$comment": "The NER model registry: one entry per model the extension can be built with. src/shared/constants.ts exposes it as NER_MODELS; the build scripts (scripts/ner-model-selection.js) read it to package the model chosen with PROMPTSKJOLD_NER_MODEL. Paths in requiredAssets are relative to dist/ and start with assetBasePath. 'labels' picks the label map and thresholds in src/offscreen/ner-provider.ts. 'source' says how npm run fetch:model gets the files. See docs/developer/model-assets.md.",
+  "default": "bardsai-mini",
+  "models": [
+    {
+      "key": "ai4privacy",
+      "label": "AI4Privacy prototype",
+      "modelId": "ner/ai4privacy",
+      "assetBasePath": "models/ner/ai4privacy",
+      "labels": "ai4privacy",
+      "requiredAssets": [
+        "models/ner/ai4privacy/config.json",
+        "models/ner/ai4privacy/tokenizer.json",
+        "models/ner/ai4privacy/tokenizer_config.json",
+        "models/ner/ai4privacy/onnx/model_quantized.onnx"
+      ],
+      "source": { "prepare": "npm run prepare:model:ai4privacy" }
+    },
+    {
+      "key": "bardsai",
+      "label": "BardsAI EU multilingual",
+      "modelId": "ner/bardsai-eu-pii-anonimization-multilang",
+      "assetBasePath": "models/ner/bardsai-eu-pii-anonimization-multilang",
+      "labels": "bardsai",
+      "requiredAssets": [
+        "models/ner/bardsai-eu-pii-anonimization-multilang/config.json",
+        "models/ner/bardsai-eu-pii-anonimization-multilang/tokenizer.json",
+        "models/ner/bardsai-eu-pii-anonimization-multilang/tokenizer_config.json",
+        "models/ner/bardsai-eu-pii-anonimization-multilang/onnx/model_quantized.onnx"
+      ],
+      "wasmDtype": "q4f16",
+      "webGpuDtype": "q4f16",
+      "webGpuArtifacts": {
+        "q4f16": {
+          "requiredAssets": [
+            "models/ner/bardsai-eu-pii-anonimization-multilang/config.json",
+            "models/ner/bardsai-eu-pii-anonimization-multilang/tokenizer.json",
+            "models/ner/bardsai-eu-pii-anonimization-multilang/tokenizer_config.json",
+            "models/ner/bardsai-eu-pii-anonimization-multilang/onnx/model_q4f16.onnx",
+            "models/ner/bardsai-eu-pii-anonimization-multilang/onnx/model_q4f16.onnx.data"
+          ],
+          "externalData": [{ "path": "model_q4f16.onnx.data", "data": "onnx/model_q4f16.onnx.data" }]
+        }
+      },
+      "source": { "prepare": "npm run prepare:model:bardsai" }
+    },
+    {
+      "key": "bardsai-mini",
+      "label": "da-pii-mini-preview-21m (Danish/English, 22 MB)",
+      "modelId": "ner/bardsai-mini-da-en",
+      "assetBasePath": "models/ner/bardsai-mini-da-en",
+      "labels": "bardsai",
+      "requiredAssets": [
+        "models/ner/bardsai-mini-da-en/config.json",
+        "models/ner/bardsai-mini-da-en/tokenizer.json",
+        "models/ner/bardsai-mini-da-en/tokenizer_config.json",
+        "models/ner/bardsai-mini-da-en/onnx/model_quantized.onnx"
+      ],
+      "wasmDtype": "q8",
+      "preferredDevice": "wasm",
+      "source": {
+        "vendorDir": "vendor-data/model/bardsai-mini-da-en",
+        "download": {
+          "url": "https://huggingface.co/ermias-ai/da-pii-mini-preview-21m/resolve/main/model_int8mm_embq.onnx",
+          "sha256": "29dfc1c326b322520107c8ffc69bc38bc66b2311c2db278689588b070f4ff4be",
+          "to": "onnx/model_quantized.onnx"
+        }
+      }
+    },
+    {
+      "key": "hikmaai",
+      "label": "HikmaAI DistilBERT PII",
+      "modelId": "ner/hikmaai-distilbert-pii",
+      "assetBasePath": "models/ner/hikmaai-distilbert-pii",
+      "labels": "hikmaai",
+      "requiredAssets": [
+        "models/ner/hikmaai-distilbert-pii/config.json",
+        "models/ner/hikmaai-distilbert-pii/tokenizer.json",
+        "models/ner/hikmaai-distilbert-pii/tokenizer_config.json",
+        "models/ner/hikmaai-distilbert-pii/onnx/model_quantized.onnx"
+      ],
+      "webGpuDtype": "fp16",
+      "webGpuArtifacts": {
+        "fp16": {
+          "requiredAssets": [
+            "models/ner/hikmaai-distilbert-pii/config.json",
+            "models/ner/hikmaai-distilbert-pii/tokenizer.json",
+            "models/ner/hikmaai-distilbert-pii/tokenizer_config.json",
+            "models/ner/hikmaai-distilbert-pii/onnx/model_fp16.onnx"
+          ]
+        }
+      },
+      "source": { "prepare": "npm run prepare:model:hikmaai" }
+    }
+  ]
+}
