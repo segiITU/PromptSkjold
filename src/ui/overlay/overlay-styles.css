@@ -778,3 +778,18 @@
     transition: none !important;
   }
 }
+
+/* nothing is set to be replaced: the main button is off and a line says why */
+.pk-btn-primary:disabled,
+.pk-btn-primary[aria-disabled='true'] {
+  background: var(--line);
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+.pk-btn-primary:disabled:hover {
+  background: var(--line);
+}
+.pk-nothing {
+  font: 500 13px/1.3 var(--f-ui);
+  color: var(--ink-2);
+}

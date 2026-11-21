@@ -108,6 +108,8 @@ export class OverlayModel {
 
   totalCount: Readable<number>;
   enabledCount: Readable<number>;
+  /** False when nothing is set to be replaced: confirming would insert or send the original under a "replace" label. */
+  canConfirm: Readable<boolean>;
   /** Paragraph-by-paragraph HTML for "your text" and "what will be sent", plus per-finding replacement tokens. */
   view: Readable<OverlayView>;
   mainIndices: Readable<number[]>;
@@ -162,6 +164,8 @@ export class OverlayModel {
       [this.spanStates, this.manualSpans],
       ([states, manuals]) => states.filter((s) => s.enabled).length + manuals.length,
     );
+    // A picture review has its own confirm (black out / attach), which is meaningful with nothing outlined.
+    this.canConfirm = derived(this.enabledCount, (n) => n > 0 || !!this.options.image);
     this.fresh = writable<Set<number>>(new Set());
     this.view = derived(
       [this.spanStates, this.manualSpans, this.fresh],
@@ -418,6 +422,8 @@ export class OverlayModel {
 
   confirm(): PiiSpan[] {
     if (this.destroyed || this.options.blocked) return [];
+    // Nothing is set to be replaced: the button is disabled, and Enter must not get around that.
+    if (!get(this.canConfirm)) return [];
     this.destroyed = true;
     const states = get(this.spanStates);
     const manuals = get(this.manualSpans);

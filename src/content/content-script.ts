@@ -69,6 +69,7 @@ import {
 } from '../shared/storage';
 import { StandInOrigins, type StandInOrigin } from '../shared/stand-in-origin';
 import { blockedKind, blockedReviewCallbacks, type BlockableSink } from './block-mode';
+import { holdEmptyConfirm } from './empty-confirm';
 import { findConflictingPattern } from '../shared/list-conflicts';
 import { findUserSiteHost, loadUserSiteHosts, markUserSiteVerified } from '../shared/user-sites';
 import {
@@ -904,6 +905,11 @@ function showReviewOverlay(
     {
       onConfirm: async (approvedSpans: PiiSpan[]) => {
         if (!reviewStillCurrent()) return;
+        // The confirm button and Enter are off when nothing is set to be replaced; if this is reached anyway,
+        // the unchanged text must not go out through the confirm path (see empty-confirm.ts).
+        if (holdEmptyConfirm(sink, approvedSpans, originalText, sink === pasteSink,
+          () => showIndicator(t('ind.nothingReplaced'), 5000)) === 'held') return;
+        // The picture review's own confirm is meaningful with nothing outlined (attach as is): unchanged.
         if (approvedSpans.length === 0) {
           sink.original(originalText);
           return;

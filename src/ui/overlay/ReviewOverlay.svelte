@@ -22,7 +22,7 @@
   // Model is created once and passed in as a stable reference for the
   // overlay's lifetime, so destructuring its store fields is safe.
   // svelte-ignore state_referenced_locally
-  const { notice, totalCount, enabledCount, view, confidenceThreshold, selectedSnippet, spanStates } = model;
+  const { notice, totalCount, enabledCount, canConfirm, view, confidenceThreshold, selectedSnippet, spanStates } = model;
 
   /** "Kun bloker": findings are shown read-only, and closing is the only action. */
   // svelte-ignore state_referenced_locally
@@ -91,7 +91,8 @@
   // Move focus into the dialog so keyboard users start inside it.
   $effect(() => {
     const btn = shadowRoot.getElementById(blocked ? 'pg-blocked-close' : 'pg-confirm-btn') as HTMLElement | null;
-    btn?.focus({ preventScroll: true });
+    if (btn && !(btn as HTMLButtonElement).disabled) btn.focus({ preventScroll: true });
+    else shadowRoot.querySelector<HTMLElement>('.pk-foot button:not([disabled])')?.focus({ preventScroll: true });
   });
 
   const FOCUSABLE =
@@ -260,11 +261,17 @@
         <span class="pk-summary" aria-live="polite"
           >{$tr('ov.summary', { r: $enabledCount, k: $totalCount - $enabledCount })}</span
         >
+        {#if !$canConfirm}
+          <span class="pk-nothing" id="pg-nothing-selected">{$tr('ov.nothingSelected')}</span>
+        {/if}
         <button
           type="button"
           class="pk-btn pk-btn-primary"
           id="pg-confirm-btn"
-          title={$tr('ov.confirmTitle')}
+          title={$canConfirm ? $tr('ov.confirmTitle') : $tr('ov.nothingSelected')}
+          disabled={!$canConfirm}
+          aria-disabled={!$canConfirm}
+          aria-describedby={$canConfirm ? undefined : 'pg-nothing-selected'}
           onclick={() => model.confirm()}
         >{model.options.confirmLabel ?? $tr('ov.confirm')}</button>
       </div>

@@ -99,6 +99,7 @@ export const enInpage: Record<keyof typeof daInpage, string> = {
   'si.reading': 'Reading image',
 
   'ind.notSent': 'Message not sent — your text is still in the box',
+  'ind.nothingReplaced': 'Nothing was replaced, so nothing was pasted or sent.',
   'ind.pasteBlocked': 'Blocked: the text was not pasted',
   'ind.nothingActionable': '✓ No actionable personal data found',
   'ind.nothingFound': '✓ No personal data found',

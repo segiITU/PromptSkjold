@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: __dirname,
-  testMatch: /(?:(?:local|extension)-harness|submit-interception|office-attach|restoration-privacy|file-stand-ins|block-mode|vault-concurrency|onboarding|user-sites(?:-denied)?|ner-smoke)\.spec\.ts/,
+  testMatch: /(?:(?:local|extension)-harness|submit-interception|office-attach|restoration-privacy|file-stand-ins|block-mode|nothing-selected|vault-concurrency|onboarding|user-sites(?:-denied)?|ner-smoke)\.spec\.ts/,
   fullyParallel: false,
   workers: 1,
   retries: 0,
