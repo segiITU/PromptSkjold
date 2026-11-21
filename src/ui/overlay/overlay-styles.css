@@ -407,6 +407,78 @@
   margin: 0 0 12px;
 }
 
+/* resizing a finding: a grip on each edge of a highlight in "your text" */
+.pk-paper-tip {
+  font: 400 12px/1.35 var(--f-ui);
+  color: var(--ink-3);
+  margin: -4px 0 8px;
+}
+.pk-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* zero-width inline grips, so they sit exactly at the first and last character even across lines */
+.pk-h {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  height: 1.2em;
+  vertical-align: -0.25em;
+  opacity: 0;
+  transition: opacity 0.12s;
+  touch-action: none;
+}
+.pk-h::before {
+  /* the grab area (10px wide) with a 3px bar in the middle */
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  width: 10px;
+  cursor: ew-resize;
+  background: linear-gradient(var(--c), var(--c)) center / 3px 100% no-repeat;
+  border-radius: 2px;
+  z-index: 1;
+}
+.pk-h::after {
+  content: "";
+  position: absolute;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c);
+  border: 1.5px solid var(--sheet);
+  box-sizing: border-box;
+  pointer-events: none;
+  z-index: 1;
+}
+.pk-h-s::after { top: -5px; }
+.pk-h-e::after { bottom: -5px; }
+.pk-mk:hover .pk-h,
+.pk-mk:focus-visible .pk-h,
+.pk-dragging .pk-h {
+  opacity: 1;
+}
+.pk-mk:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.pk-dragging,
+.pk-dragging .pk-mk {
+  cursor: ew-resize;
+  user-select: none;
+}
+@media (hover: none) {
+  .pk-h { opacity: 1; }
+}
+
 /* nothing found / nothing to replace */
 .pk-empty {
   grid-column: 1 / -1;

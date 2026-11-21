@@ -26,6 +26,8 @@ export interface ViewMark {
 export interface ViewParagraph {
   html: string;
   marks: ViewMark[];
+  /** Where the paragraph starts in the reviewed text (a string index), for mapping a pointer to a position. */
+  from: number;
 }
 
 export interface OverlayView {
@@ -45,6 +47,8 @@ export interface ViewInput {
   /** Detected-span indices that were just switched to "replace": get a one-off strike and stamp. */
   fresh: ReadonlySet<number>;
   label: (type: EntityType) => string;
+  /** Give detected findings in "your text" drag handles on both edges and keyboard focus (text reviews only). */
+  resizable?: boolean;
 }
 
 interface Marker {
@@ -101,7 +105,7 @@ function paragraphRanges(text: string, markers: Marker[]): Array<[number, number
 }
 
 export function buildOverlayView(input: ViewInput): OverlayView {
-  const { text, states, manuals, resolver, fresh, label } = input;
+  const { text, states, manuals, resolver, fresh, label, resizable = false } = input;
   const toIndex = (byte: number) => byteOffsetToStringIndex(text, byte);
 
   const originalMarkers: Marker[] = [];
@@ -194,14 +198,18 @@ export function buildOverlayView(input: ViewInput): OverlayView {
       if (!m.enabled) cls.push('pk-off');
       if (m.detected !== null && m.enabled && fresh.has(m.detected)) cls.push('pk-strike');
       const idx = m.detected !== null ? ` data-pg-span-index="${m.detected}"` : ' data-manual="1"';
+      const handles = resizable && m.detected !== null;
+      const focus = handles ? ' tabindex="0" aria-describedby="pk-resize-hint"' : '';
+      const startHandle = handles ? '<span class="pk-h pk-h-s" data-edge="start" aria-hidden="true"></span>' : '';
+      const endHandle = handles ? '<span class="pk-h pk-h-e" data-edge="end" aria-hidden="true"></span>' : '';
       html +=
-        `<span class="${cls.join(' ')}" data-cat="${cat}"${idx} title="${escapeHtml(label(m.type))} (${pct} %)">` +
-        `${escapeHtml(text.slice(m.start, m.end))}</span>`;
+        `<span class="${cls.join(' ')}" data-cat="${cat}"${idx}${focus} title="${escapeHtml(label(m.type))} (${pct} %)">` +
+        `${startHandle}${escapeHtml(text.slice(m.start, m.end))}${endHandle}</span>`;
       cursor = m.end;
       marks.push({ cat, enabled: m.enabled });
     }
     html += escapeHtml(text.slice(cursor, pe));
-    return { html, marks };
+    return { html, marks, from: ps };
   });
 
   const result: ViewParagraph[] = ranges.map(([ps, pe]) => {
@@ -222,7 +230,7 @@ export function buildOverlayView(input: ViewInput): OverlayView {
       n += 1;
     }
     html += escapeHtml(text.slice(cursor, pe));
-    return { html, marks };
+    return { html, marks, from: ps };
   });
 
   return { original, result, tokens };

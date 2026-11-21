@@ -144,3 +144,24 @@ describe('buildOverlayView', () => {
     expect(view.result[0].html).toContain('[PHONE_1]');
   });
 });
+
+describe('buildOverlayView: resize handles', () => {
+  const t = 'Første afsnit.\n\nHej Mette Holm, ring.';
+  const states = [state(span('Mette', t, 'PERSON'))];
+
+  it('gives detected findings a focusable mark with a start and an end handle, and says where each paragraph starts', () => {
+    const view = buildOverlayView({ text: t, states, manuals: [], resolver: null, fresh: new Set(), label, resizable: true });
+    const html = view.original[1].html;
+    expect(view.original[1].from).toBe(t.indexOf('Hej'));
+    expect(html).toContain('tabindex="0"');
+    expect(html).toContain('aria-describedby="pk-resize-hint"');
+    expect(html).toContain(
+      '<span class="pk-h pk-h-s" data-edge="start" aria-hidden="true"></span>Mette<span class="pk-h pk-h-e" data-edge="end" aria-hidden="true"></span>',
+    );
+  });
+
+  it('adds no handles unless asked (image reviews)', () => {
+    const view = buildOverlayView({ text: t, states, manuals: [], resolver: null, fresh: new Set(), label });
+    expect(view.original[1].html).not.toContain('pk-h');
+  });
+});

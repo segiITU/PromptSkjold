@@ -9,6 +9,10 @@ export const enOverlay: Record<keyof typeof daOverlay, string> = {
   'ov.closeTitle': 'Cancel. Nothing will be pasted (Esc)',
   'ov.findings': 'Found',
   'ov.paneMarked': 'Your text',
+  'ov.resizeTip': 'Drag the edge of a highlight to make it larger or smaller.',
+  'ov.resizeHint':
+    'Click or Enter switches between Replace and Keep. Shift+arrow moves the end of the highlight by a word, Ctrl+Shift+arrow moves the start. Hold Alt for one character at a time, also when dragging an edge.',
+  'ov.resized': 'The highlight is now: {v}',
   'ov.paneResult': 'What will be sent',
   'ov.paneImage': 'The image',
   'ov.summary': '{r} will be replaced, {k} kept',

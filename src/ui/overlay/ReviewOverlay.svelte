@@ -49,7 +49,10 @@
     const gate = createSelectionGate(readSelectionFromOriginal, (snippet) => model.setSelectedSnippet(snippet));
     const onSelectionChange = () => gate.selectionChange();
     const onDown = (event: PointerEvent) => {
-      if (event.button === 0) gate.pointerDown();
+      if (event.button !== 0) return;
+      // Dragging a finding's edge is not a selection: it must not open or change the mark dialog.
+      const onHandle = event.composedPath().some((node) => node instanceof Element && node.classList.contains('pk-h'));
+      gate.pointerDown({ onHandle });
     };
     const onUp = () => gate.pointerUp();
     document.addEventListener('selectionchange', onSelectionChange);
@@ -125,6 +128,13 @@
     }
   }
 
+  function stepEdge(index: number, edge: 'start' | 'end', direction: -1 | 1, unit: 'word' | 'char'): boolean {
+    const changed = model.stepEdge(index, edge, direction, unit);
+    // Say what the highlight now covers, for anyone not looking at it.
+    if (changed) model.flash($tr('ov.resized', { v: $spanStates[index]?.span.text ?? '' }));
+    return changed;
+  }
+
   function onMarkAdd(text: string, type: EntityType) {
     model.addManual(text, type);
   }
@@ -166,6 +176,8 @@
             result={$view.result}
             anyEnabled={$enabledCount > 0}
             onToggleSpan={toggleSpanByIndex}
+            onDragEdge={(index, edge, to, precise) => model.dragEdge(index, edge, to, precise)}
+            onStepEdge={stepEdge}
           />
         {/if}
       </section>

@@ -7,7 +7,11 @@
  * read once on release; keyboard selection, which has no pointer down, still follows at once.
  */
 export interface SelectionGate {
-  pointerDown(): void;
+  /**
+   * `onHandle`: the gesture drags the edge of a finding. It is not a selection, so nothing is read or
+   * passed on until it ends, and its end passes nothing on either.
+   */
+  pointerDown(options?: { onHandle?: boolean }): void;
   /** Also for pointercancel and window blur, so a gesture that ends elsewhere never leaves the gate shut. */
   pointerUp(): void;
   selectionChange(): void;
@@ -17,15 +21,15 @@ export function createSelectionGate(
   read: () => string | null,
   commit: (snippet: string | null) => void,
 ): SelectionGate {
-  let held = false;
+  let held: false | 'select' | 'handle' = false;
   return {
-    pointerDown() {
-      held = true;
+    pointerDown(options) {
+      held = options?.onHandle ? 'handle' : 'select';
     },
     pointerUp() {
-      if (!held) return;
+      const was = held;
       held = false;
-      commit(read());
+      if (was === 'select') commit(read());
     },
     selectionChange() {
       if (!held) commit(read());

@@ -7,6 +7,10 @@ export const daOverlay = {
   'ov.closeTitle': 'Annuller. Der bliver ikke indsat noget (Esc)',
   'ov.findings': 'Fundet',
   'ov.paneMarked': 'Din tekst',
+  'ov.resizeTip': 'Træk i kanten af en markering for at gøre den større eller mindre.',
+  'ov.resizeHint':
+    'Klik eller Enter skifter mellem Erstat og Behold. Shift+pil flytter slutningen af markeringen et ord, Ctrl+Shift+pil flytter starten. Hold Alt nede for ét tegn ad gangen, også når du trækker i kanten.',
+  'ov.resized': 'Markeringen er nu: {v}',
   'ov.paneResult': 'Sådan bliver den sendt',
   'ov.paneImage': 'Billedet',
   'ov.summary': '{r} erstattes, {k} beholdes',

@@ -10,7 +10,8 @@
 
 import { derived, get, writable, type Readable, type Writable } from 'svelte/store';
 import type { EntityType, FeedbackEntry, PiiSpan } from '../../shared/message-types';
-import { stringIndexToByteOffset } from '../../shared/text-offsets';
+import { byteOffsetToStringIndex, stringIndexToByteOffset } from '../../shared/text-offsets';
+import { dragEdge, stepEdge, type Edge, type Range } from './span-resize';
 import { t } from '../../shared/i18n/core';
 import type { MessageKey } from '../../shared/i18n/da';
 import { buildOverlayView, type OverlayView } from './overlay-view';
@@ -167,6 +168,7 @@ export class OverlayModel {
           resolver: this.previewResolverFactory ? this.previewResolverFactory() : null,
           fresh,
           label: (type) => t(`entity.${type}` as MessageKey),
+          resizable: !this.options.image,
         }),
     );
     this.mainIndices = derived(this.spanStates, (states) => {
@@ -343,6 +345,46 @@ export class OverlayModel {
     });
     this.selectedSnippet.set(null);
     return true;
+  }
+
+/** Detected findings as string ranges (for resizing). Findings kept as code blocks are included, so nothing grows into them. */
+  private ranges(): Range[] {
+    const toIndex = (byte: number) => byteOffsetToStringIndex(this.originalText, byte);
+    const detected = get(this.spanStates).map((s) => ({ start: toIndex(s.span.start), end: toIndex(s.span.end) }));
+    const manual = get(this.manualSpans).map((s) => ({ start: toIndex(s.start), end: toIndex(s.end) }));
+    return [...detected, ...manual];
+  }
+
+  private applyRange(index: number, range: Range | null): boolean {
+    if (!range) return false;
+    const current = get(this.spanStates)[index];
+    if (!current) return false;
+    const start = stringIndexToByteOffset(this.originalText, range.start);
+    const end = stringIndexToByteOffset(this.originalText, range.end);
+    if (start === current.span.start && end === current.span.end) return false;
+    this.spanStates.update((states) => {
+      const next = states.slice();
+      const state = next[index];
+      // A resized finding is the user's own decision: it stays switched on, and the slider leaves it alone.
+      next[index] = {
+        ...state,
+        enabled: true,
+        manualOverride: true,
+        span: { ...state.span, start, end, text: this.originalText.slice(range.start, range.end) },
+      };
+      return next;
+    });
+    return true;
+  }
+
+  /** Drag an edge of detected finding `index` to text position `to` (a string index). True if it changed. */
+  dragEdge(index: number, edge: Edge, to: number, precise: boolean): boolean {
+    return this.applyRange(index, dragEdge(this.originalText, this.ranges(), index, edge, to, precise));
+  }
+
+  /** Move an edge of detected finding `index` by a word or a character. True if it changed. */
+  stepEdge(index: number, edge: Edge, direction: -1 | 1, unit: 'word' | 'char'): boolean {
+    return this.applyRange(index, stepEdge(this.originalText, this.ranges(), index, edge, direction, unit));
   }
 
   setSelectedSnippet(text: string | null): void {
