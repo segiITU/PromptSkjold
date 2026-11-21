@@ -54,7 +54,7 @@ test('three slides: how it works, sites, setup; language switch and Done', async
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Næste' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Vælg dine sider' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Vælg, hvilke sider der skal beskyttes' })).toBeVisible();
   for (const host of ['chatgpt.com', 'claude.ai', 'gemini.google.com', 'copilot.microsoft.com']) {
     await expect(page.locator('.builtin li', { hasText: host })).toBeVisible();
   }
@@ -62,7 +62,7 @@ test('three slides: how it works, sites, setup; language switch and Done', async
   await expect(page.getByText('perplexity.ai · ')).toBeVisible();
   await page.getByRole('button', { name: 'Næste' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Tilpas' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tilpas indstillingerne' })).toBeVisible();
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page.getByRole('heading', { name: 'Set up' })).toBeVisible();
   await page.getByRole('button', { name: 'Next' }).click();
@@ -84,7 +84,7 @@ test('the setup controls change the real settings', async () => {
 
   await page.getByRole('switch', { name: 'Tjek billeder og scannede filer' }).click();
   await page.getByRole('switch', { name: 'Organisationer' }).click();
-  await page.getByLabel('Sprog for erstatninger').selectOption('da');
+  await page.getByLabel('Sprog i erstatningsteksten').selectOption('da');
 
   await expect
     .poll(async () =>

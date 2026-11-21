@@ -16,7 +16,7 @@ export const SITE_TEXT = {
     retry: 'Prøv igen',
     builtin: 'Indbygget',
     pending: 'Sætter beskyttelse op…',
-    active: 'PromptSkjold er aktiv på siden',
+    active: 'PromptSkjold er aktivt på siden',
     activeUnverified: 'Sat op, men endnu ikke afprøvet. Indsæt eller send en tekst på siden, og se at den bliver tjekket.',
     emptyList: 'Du har ikke tilføjet egne sider endnu.',
     suggestedTitle: 'Foreslåede sider',

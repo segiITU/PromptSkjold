@@ -130,7 +130,7 @@ test('an added site is protected: PII is held and nothing is sent', async () => 
   const options = await harness.context.newPage();
   await options.goto(`chrome-extension://${harness.extensionId}/options/options.html`);
   const row = options.locator('#sites-section .sites li', { hasText: 'chat.dk' }).filter({ hasNotText: 'Indbygget' });
-  await expect(row).toContainText('PromptSkjold er aktiv på siden');
+  await expect(row).toContainText('PromptSkjold er aktivt på siden');
   await options.close();
 });
 
