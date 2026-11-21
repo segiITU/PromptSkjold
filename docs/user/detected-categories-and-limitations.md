@@ -28,12 +28,15 @@ Groups that are off by default can be switched on in the popup or on the options
 
 ## CVR Numbers
 
-Danish company (CVR) numbers are only looked for when **CVR-numre** is switched on. An 8-digit number, also written as four pairs (`29 40 34 73`), counts as a CVR number only when:
+Danish company (CVR) numbers are only looked for when **CVR-numre** is switched on. Any 8-digit number, also written as four pairs (`34 85 92 84`), counts as a CVR number when one of these words stands right before it on the same line, in upper or lower case:
 
-- `CVR`, `CVR-nr.`, `cvr.nr.`, `virksomhedsnummer`, `virksomhedsnr.` or `SE-nr.` stands right before it on the same line (an `er`, `nr.` or colon may sit between), and
-- it passes the CVR check digit (weights 2, 7, 6, 5, 4, 3, 2, 1; the sum must be divisible by 11).
+- `cvr`, `cvr.`, `CVR:`, `CVR-nr.`, `cvr nr`, `cvr.nr.`, `CVR-nummer`
+- `virksomhedsnummer`, `virksomhedsnr.`
+- `SE-nr.`, `SE nummer`
 
-A CVR number written without one of these words is not found. It becomes `[CVR_1]`, or a made-up number such as `12345674` that passes the same check. While the switch is off, these numbers are treated exactly as before: they are not flagged, and not taken for phone numbers.
+An `er`, `nr.` or a colon may sit between the word and the number (`cvr er 48295748`). The CVR check digit is not required: a number that passes it (weights 2, 7, 6, 5, 4, 3, 2, 1; the sum divisible by 11) only gets a higher confidence. A CVR number written without one of these words is not found.
+
+It becomes `[CVR_1]`, or a made-up number such as `12345674`. While the switch is off, these numbers are treated exactly as before: they are not flagged, and not taken for phone numbers.
 
 ## What Pattern Detection Handles Best
 

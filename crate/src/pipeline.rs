@@ -938,11 +938,40 @@ mod tests {
     }
 
     #[test]
-    fn cvr_needs_both_the_keyword_and_the_check_digit() {
+    fn any_eight_digits_right_after_a_cvr_keyword_count() {
+        // The maintainer's inputs: most of these numbers fail mod 11, and they are still CVR numbers.
+        let cases = [
+            ("cvr. 34859284", "34859284"),
+            ("cvr er 48295748", "48295748"),
+            ("CVR: 34 85 92 84", "34 85 92 84"),
+            ("CVR-nr. 34859284", "34859284"),
+            ("cvr nr 34859284", "34859284"),
+            ("CVR-nummer 34859284", "34859284"),
+            ("virksomhedsnummer 34859284", "34859284"),
+            ("SE-nr. 34859284", "34859284"),
+            ("CVR 29403474", "29403474"),
+            ("Cvr.nr.: 12345678", "12345678"),
+        ];
+        for (text, expected) in cases {
+            assert_eq!(cvrs(text, &cvr_config()), vec![expected.to_string()], "{text:?}");
+            assert!(final_phones_with(text, &cvr_config()).is_empty(), "{text:?} also gave a phone");
+        }
+    }
+
+    #[test]
+    fn a_valid_check_digit_scores_higher_but_is_not_required() {
+        let score = |text: &str| detect(text, &cvr_config()).into_iter().find(|s| s.entity_type == EntityType::Cvr).map(|s| s.score);
+        let valid = score("CVR 29403473").expect("valid CVR found");
+        let invalid = score("CVR 29403474").expect("CVR without a valid check digit found");
+        assert!(valid > invalid, "{valid} vs {invalid}");
+        assert!(invalid >= 0.8, "{invalid}");
+    }
+
+    #[test]
+    fn cvr_needs_its_keyword_and_eight_digits() {
         for text in [
             "Ordrenummer 29403473",          // valid digits, no keyword
-            "CVR 29403474",                  // keyword, wrong check digit
-            "CVR 12345678",                  // keyword, obvious placeholder that fails mod 11
+            "Telefon 34859284",              // no keyword
             "CVR-nr. 2940347",               // seven digits
             "CVR-nr. 294034731",             // nine digits
             "CVR er ikke oplyst. Senere i en anden sætning med mange ord: 29403473",

@@ -15,20 +15,29 @@ pub fn validate(span: &PiiSpan) -> bool {
     }
 }
 
-/// Danish CVR number: eight digits (spaces allowed between pairs) whose weighted sum with the weights
-/// 2, 7, 6, 5, 4, 3, 2, 1 is divisible by 11. A leading 0 is never issued.
-pub fn validate_cvr(text: &str) -> bool {
+fn cvr_digits(text: &str) -> Option<Vec<u32>> {
     let digits: Vec<u32> = text
         .chars()
         .filter(|c| !c.is_whitespace())
         .map(|c| c.to_digit(10))
-        .collect::<Option<Vec<_>>>()
-        .unwrap_or_default();
-    if digits.len() != 8 || digits[0] == 0 {
-        return false;
-    }
+        .collect::<Option<Vec<_>>>()?;
+    (digits.len() == 8).then_some(digits)
+}
+
+/// Danish CVR number found after its keyword: eight digits (spaces allowed between pairs). The keyword is the
+/// evidence, so the check digit is not required (people mistype, and test data rarely has one).
+pub fn validate_cvr(text: &str) -> bool {
+    cvr_digits(text).is_some()
+}
+
+/// Whether the weighted sum with the weights 2, 7, 6, 5, 4, 3, 2, 1 is divisible by 11 (a real CVR number;
+/// a leading 0 is never issued). Raises the score of a CVR finding.
+pub fn cvr_check_digit_ok(text: &str) -> bool {
     const WEIGHTS: [u32; 8] = [2, 7, 6, 5, 4, 3, 2, 1];
-    digits.iter().zip(WEIGHTS).map(|(d, w)| d * w).sum::<u32>() % 11 == 0
+    match cvr_digits(text) {
+        Some(digits) if digits[0] != 0 => digits.iter().zip(WEIGHTS).map(|(d, w)| d * w).sum::<u32>() % 11 == 0,
+        _ => false,
+    }
 }
 
 /// An IPv4 match is already bounded by its pattern. An IPv6 match (it has a colon) must hold a digit

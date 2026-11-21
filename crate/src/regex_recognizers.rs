@@ -806,10 +806,12 @@ pub fn phone_span_is_noise(text: &str, start: usize, end: usize) -> bool {
 
 /// Run all regex recognizers against the input text.
 /// Returns candidate PII spans with their type and base confidence score.
-// Danish CVR number: eight digits, also written as four pairs, after a keyword (CVR, CVR-nr., cvr.nr.,
-// virksomhedsnummer/-nr., SE-nr.) on the same line, with at most a short connector ("er", "nr.", ":") in
-// between. Only used when the user switched CVR on; the mod-11 check is in checksum.rs.
-const CVR_SCORE: f64 = 0.95;
+// Danish CVR number: any eight digits, also written as four pairs, right after a keyword (cvr., CVR:, CVR-nr.,
+// cvr nr, CVR-nummer, virksomhedsnummer/-nr., SE-nr.) on the same line, with at most a short connector ("er",
+// "nr.", ":") in between. The keyword is what makes it a CVR number; a valid mod-11 check digit only raises
+// the score. Only used when the user switched CVR on.
+const CVR_SCORE: f64 = 0.85;
+const CVR_CHECKED_SCORE: f64 = 0.95;
 static CVR_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
         // "se" on its own is the verb "see", so SE only counts with "nr"/"nummer"
@@ -820,14 +822,15 @@ static CVR_RE: LazyLock<Regex> = LazyLock::new(|| {
     .unwrap()
 });
 
-/// CVR numbers with their keyword and a valid check digit (the span is the number only).
+/// CVR numbers with their keyword (the span is the number only).
 pub fn detect_cvr(text: &str) -> Vec<PiiSpan> {
     CVR_RE
         .captures_iter(text)
         .filter_map(|caps| caps.get(1))
         .filter(|m| !text[m.end()..].starts_with(|c: char| c.is_ascii_digit()))
         .map(|m| {
-            PiiSpan::new(m.start(), m.end(), EntityType::Cvr, CVR_SCORE, m.as_str().to_string(), DetectionSource::Regex)
+            let score = if crate::checksum::cvr_check_digit_ok(m.as_str()) { CVR_CHECKED_SCORE } else { CVR_SCORE };
+            PiiSpan::new(m.start(), m.end(), EntityType::Cvr, score, m.as_str().to_string(), DetectionSource::Regex)
         })
         .filter(crate::checksum::validate)
         .collect()
