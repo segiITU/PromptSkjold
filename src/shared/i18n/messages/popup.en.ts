@@ -43,6 +43,7 @@ export const enPopup: Record<keyof typeof daPopup, string> = {
   'group.desc.Identity': 'Names, usernames, ID and date of birth',
   'group.desc.Contact': 'Email, phone, address',
   'group.desc.Financial': 'Cards, IBAN, accounts, CPR',
+  'group.desc.Company': 'Danish company numbers, when labelled CVR',
   'group.desc.Network': 'IP addresses',
   'group.desc.Location': 'Places and regions',
   'group.desc.Password': 'Passwords and keys',

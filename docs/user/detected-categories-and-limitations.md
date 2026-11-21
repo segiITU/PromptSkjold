@@ -17,6 +17,7 @@ Supported beta sites:
 | Identity | `PERSON`, `USERNAME`, `ID_DOCUMENT`, `BIRTH_DATE`, `JOB_TITLE` | Yes |
 | Contact | `EMAIL`, `PHONE`, `ADDRESS` | Yes |
 | Financial (money and ID numbers) | `CREDIT_CARD`, `IBAN`, `BANK_ACCOUNT`, `SSN`, `CPR`, `FINANCIAL_INFO` | Yes |
+| CVR numbers | `CVR` | No |
 | Password | `PASSWORD` | Yes |
 | Location | `LOCATION` | No |
 | Network | `IP_ADDRESS` | No |
@@ -24,6 +25,15 @@ Supported beta sites:
 | Low-signal | `URL`, `DATE`, `MISC` | No |
 
 Groups that are off by default can be switched on in the popup or on the options page. Low-signal categories can be noisy, so they are best left off unless you need them.
+
+## CVR Numbers
+
+Danish company (CVR) numbers are only looked for when **CVR-numre** is switched on. An 8-digit number, also written as four pairs (`29 40 34 73`), counts as a CVR number only when:
+
+- `CVR`, `CVR-nr.`, `cvr.nr.`, `virksomhedsnummer`, `virksomhedsnr.` or `SE-nr.` stands right before it on the same line (an `er`, `nr.` or colon may sit between), and
+- it passes the CVR check digit (weights 2, 7, 6, 5, 4, 3, 2, 1; the sum must be divisible by 11).
+
+A CVR number written without one of these words is not found. It becomes `[CVR_1]`, or a made-up number such as `12345674` that passes the same check. While the switch is off, these numbers are treated exactly as before: they are not flagged, and not taken for phone numbers.
 
 ## What Pattern Detection Handles Best
 

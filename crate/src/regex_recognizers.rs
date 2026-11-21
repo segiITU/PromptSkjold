@@ -806,6 +806,33 @@ pub fn phone_span_is_noise(text: &str, start: usize, end: usize) -> bool {
 
 /// Run all regex recognizers against the input text.
 /// Returns candidate PII spans with their type and base confidence score.
+// Danish CVR number: eight digits, also written as four pairs, after a keyword (CVR, CVR-nr., cvr.nr.,
+// virksomhedsnummer/-nr., SE-nr.) on the same line, with at most a short connector ("er", "nr.", ":") in
+// between. Only used when the user switched CVR on; the mod-11 check is in checksum.rs.
+const CVR_SCORE: f64 = 0.95;
+static CVR_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        // "se" on its own is the verb "see", so SE only counts with "nr"/"nummer"
+        r"(?i)\b(?:(?:cvr|virksomheds(?:nummer|nr))\b(?:[ .\-]?(?:nr|nummer)\b)?|se[ .\-]?(?:nr|nummer)\b)\.?",
+        r"(?:[ \t\x{a0}:]+(?:er|is|no\.?|nummer|number)?)*[ \t\x{a0}:]*",
+        r"(?:dk[ \-]?)?(\d{8}|\d{2}(?:[ \x{a0}]\d{2}){3})\b"
+    ))
+    .unwrap()
+});
+
+/// CVR numbers with their keyword and a valid check digit (the span is the number only).
+pub fn detect_cvr(text: &str) -> Vec<PiiSpan> {
+    CVR_RE
+        .captures_iter(text)
+        .filter_map(|caps| caps.get(1))
+        .filter(|m| !text[m.end()..].starts_with(|c: char| c.is_ascii_digit()))
+        .map(|m| {
+            PiiSpan::new(m.start(), m.end(), EntityType::Cvr, CVR_SCORE, m.as_str().to_string(), DetectionSource::Regex)
+        })
+        .filter(crate::checksum::validate)
+        .collect()
+}
+
 pub fn detect_regex(text: &str) -> Vec<PiiSpan> {
     let mut spans = Vec::new();
 

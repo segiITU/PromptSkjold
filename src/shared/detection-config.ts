@@ -15,6 +15,7 @@ export function detectionOptionsFromSettings(
     ner_provider: provider,
     ner_model: model,
     ner_webgpu_dtype: overrides?.ner_webgpu_dtype ?? settings.nerWebGpuDtype,
+    cvr_enabled: settings.groupsEnabled?.Company === true,
     ...overrides,
     ...(provider === 'off' ? { ner_enabled: false } : {}),
   };

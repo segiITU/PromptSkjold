@@ -263,6 +263,7 @@ describe('settings storage', () => {
       Identity: true,
       Contact: true,
       Financial: true,
+      Company: false,
       Password: true,
       Location: false,
       Network: false,

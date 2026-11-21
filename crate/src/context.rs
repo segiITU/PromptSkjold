@@ -131,6 +131,8 @@ fn keywords_for(entity_type: EntityType) -> &'static [&'static str] {
         EntityType::Date => DATE_KEYWORDS,
         EntityType::IpAddress => &[],
         EntityType::Organization => &[],
+        // The CVR recognizer already demands its keyword.
+        EntityType::Cvr => &[],
         EntityType::IdDocument | EntityType::BirthDate | EntityType::JobTitle | EntityType::FinancialInfo => &[],
         EntityType::Misc => &[],
     }

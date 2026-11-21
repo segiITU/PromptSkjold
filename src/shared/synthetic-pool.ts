@@ -265,6 +265,18 @@ const daIban = (index: number): string => {
   const digits = String(12345678901234 + index); // 14 digits, as in a Danish IBAN
   return `DK00 ${digits.slice(0, 4)} ${digits.slice(4, 8)} ${digits.slice(8, 12)} ${digits.slice(12)}`;
 };
+/**
+ * Generic CVR numbers that still pass the mod-11 check (weights 2,7,6,5,4,3,2,1), counting up from 12345674:
+ * the index-th valid number from there.
+ */
+const cvr = (index: number): string => {
+  const weights = [2, 7, 6, 5, 4, 3, 2, 1];
+  let found = -1;
+  for (let n = 12345674; ; n++) {
+    const sum = String(n).split('').reduce((acc, d, i) => acc + Number(d) * weights[i], 0);
+    if (sum % 11 === 0 && ++found === index) return String(n);
+  }
+};
 // Numbers only: the detected item may or may not include the words "reg." and "konto".
 const daBankAccount = (index: number): string => `1234 ${1234567890 + index}`;
 
@@ -346,6 +358,8 @@ export function generateSyntheticValue(
       return pickFromPool(SSN_POOL, index);
     case 'CPR':
       return da ? daCpr(index) : pickFromPool(CPR_POOL, index);
+    case 'CVR':
+      return cvr(index);
     case 'IBAN':
       return da ? daIban(index) : pickFromPool(IBAN_POOL, index);
     case 'IP_ADDRESS':
@@ -378,6 +392,7 @@ export const SYNTHETIC_CAPABLE_TYPES: ReadonlySet<EntityType> = new Set<EntityTy
   'CREDIT_CARD',
   'SSN',
   'CPR',
+  'CVR',
   'IBAN',
   'IP_ADDRESS',
   'BANK_ACCOUNT',

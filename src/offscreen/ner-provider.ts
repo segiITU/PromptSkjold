@@ -231,6 +231,8 @@ export const NER_THRESHOLD_BY_ENTITY_TYPE: Readonly<Record<EntityType, number>> 
   CREDIT_CARD: 0.80,
   SSN: 0.80,
   CPR: 0.80,
+  // Pattern rule only (keyword plus mod-11 check); the model has no CVR label.
+  CVR: 0.99,
   IBAN: 0.80,
   IP_ADDRESS: 0.80,
   DATE: 0.80,
@@ -258,6 +260,8 @@ const BARDSAI_NER_THRESHOLD_BY_ENTITY_TYPE: Readonly<Record<EntityType, number>>
   CREDIT_CARD: 0.80,
   SSN: 0.80,
   CPR: 0.80,
+  // Pattern rule only (keyword plus mod-11 check); the model has no CVR label.
+  CVR: 0.99,
   IBAN: 0.80,
   // Pattern rules own IP detection; the model never found one they missed.
   IP_ADDRESS: 0.97,

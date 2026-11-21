@@ -42,6 +42,7 @@ export const daPopup = {
   'group.desc.Identity': 'Navne, brugernavne, id og fødselsdato',
   'group.desc.Contact': 'E-mail, telefon, adresse',
   'group.desc.Financial': 'Kort, IBAN, konti, CPR',
+  'group.desc.Company': 'Virksomheders CVR-numre, når der står CVR ved',
   'group.desc.Network': 'IP-adresser',
   'group.desc.Location': 'Steder og områder',
   'group.desc.Password': 'Adgangskoder og nøgler',

@@ -30,6 +30,13 @@ pub fn detect_with_external_spans(
 
     // Stage 1: Regex recognizers
     let mut regex_spans = regex_recognizers::detect_regex(text);
+    // CVR numbers only when the user switched them on: with it off the pipeline is exactly as before.
+    if config.cvr_enabled {
+        let cvrs = regex_recognizers::detect_cvr(text);
+        // The same digits are not also a phone number.
+        regex_spans.retain(|s| s.entity_type != crate::types::EntityType::Phone || !cvrs.iter().any(|c| s.start < c.end && c.start < s.end));
+        regex_spans.extend(cvrs);
+    }
 
     // Stage 2: NER (if enabled and model is loaded)
     let mut ner_spans = if config.ner_enabled && ner::is_model_loaded() {
@@ -151,6 +158,7 @@ fn ner_min_confidence(entity_type: crate::types::EntityType) -> f64 {
         | crate::types::EntityType::CreditCard
         | crate::types::EntityType::Ssn
         | crate::types::EntityType::Cpr
+        | crate::types::EntityType::Cvr
         | crate::types::EntityType::Iban
         | crate::types::EntityType::IpAddress
         | crate::types::EntityType::Date
@@ -897,6 +905,77 @@ mod tests {
         assert_detects("Danish", "Skriv til søren@firma.dk i dag", EntityType::Email, "søren@firma.dk");
         assert_detects("Danish", "Mail Bjørn.Æble@firma.dk tak", EntityType::Email, "Bjørn.Æble@firma.dk");
         assert_detects("Danish", "Mail mads@æble.dk tak", EntityType::Email, "mads@æble.dk");
+    }
+
+    fn cvr_config() -> PipelineConfig {
+        PipelineConfig { cvr_enabled: true, ..PipelineConfig::default() }
+    }
+
+    fn cvrs(text: &str, config: &PipelineConfig) -> Vec<String> {
+        detect(text, config)
+            .into_iter()
+            .filter(|s| s.entity_type == EntityType::Cvr)
+            .map(|s| s.text)
+            .collect()
+    }
+
+    #[test]
+    fn cvr_is_found_with_a_keyword_and_a_valid_check_digit() {
+        let cases = [
+            ("CVR 29403473", "29403473"),
+            ("CVR-nr. 29403473", "29403473"),
+            ("CVR nr: 29 40 34 73", "29 40 34 73"),
+            ("Vores cvr.nr. er 35954716.", "35954716"),
+            ("Virksomhedsnummer 35954724", "35954724"),
+            ("virksomhedsnr. 35 95 47 32", "35 95 47 32"),
+            ("SE-nr. 29403481", "29403481"),
+            ("Faktura fra Velmora ApS, CVR: 29403503, Birkevænget 14", "29403503"),
+        ];
+        for (text, expected) in cases {
+            assert_eq!(cvrs(text, &cvr_config()), vec![expected.to_string()], "{text:?}");
+            assert!(final_phones_with(text, &cvr_config()).is_empty(), "{text:?} also gave a phone");
+        }
+    }
+
+    #[test]
+    fn cvr_needs_both_the_keyword_and_the_check_digit() {
+        for text in [
+            "Ordrenummer 29403473",          // valid digits, no keyword
+            "CVR 29403474",                  // keyword, wrong check digit
+            "CVR 12345678",                  // keyword, obvious placeholder that fails mod 11
+            "CVR-nr. 2940347",               // seven digits
+            "CVR-nr. 294034731",             // nine digits
+            "CVR er ikke oplyst. Senere i en anden sætning med mange ord: 29403473",
+            "Se 29403473 for detaljer",                 // "se" is the verb "see"
+        ] {
+            assert!(cvrs(text, &cvr_config()).is_empty(), "{text:?}: {:?}", cvrs(text, &cvr_config()));
+        }
+    }
+
+    #[test]
+    fn with_cvr_off_nothing_changes() {
+        for text in ["CVR 29403473", "CVR-nr. 29 40 34 73", "virksomhedsnr. 35954724", "Ordrenummer 29403473"] {
+            assert!(cvrs(text, &default_config()).is_empty(), "{text:?}");
+            let off: Vec<_> = detect(text, &default_config()).into_iter().map(|s| (s.entity_type, s.text)).collect();
+            let on_minus_cvr: Vec<_> = detect(text, &cvr_config())
+                .into_iter()
+                .filter(|s| s.entity_type != EntityType::Cvr)
+                .map(|s| (s.entity_type, s.text))
+                .collect();
+            // Switching CVR on only adds CVR findings (and may take a phone guess off the same digits).
+            for found in &on_minus_cvr {
+                assert!(off.contains(found), "{text:?}: {found:?} appeared only with CVR on");
+            }
+        }
+        assert!(final_phones("CVR 29403473").is_empty());
+    }
+
+    fn final_phones_with(text: &str, config: &PipelineConfig) -> Vec<String> {
+        detect(text, config)
+            .into_iter()
+            .filter(|s| s.entity_type == EntityType::Phone)
+            .map(|s| s.text)
+            .collect()
     }
 
     fn final_phones(text: &str) -> Vec<String> {

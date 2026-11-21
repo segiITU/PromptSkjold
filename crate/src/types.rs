@@ -10,6 +10,7 @@ pub enum EntityType {
     CreditCard,
     Ssn,
     Cpr,
+    Cvr,
     Iban,
     IpAddress,
     Location,
@@ -36,6 +37,7 @@ impl EntityType {
             EntityType::CreditCard => "CREDIT_CARD",
             EntityType::Ssn => "SSN",
             EntityType::Cpr => "CPR",
+            EntityType::Cvr => "CVR",
             EntityType::Iban => "IBAN",
             EntityType::IpAddress => "IP_ADDRESS",
             EntityType::Location => "LOCATION",
@@ -117,6 +119,9 @@ pub struct PipelineConfig {
     pub context_window: usize,
     /// Whether NER is enabled (requires model to be loaded).
     pub ner_enabled: bool,
+    /// Whether Danish CVR numbers are looked for (the user switch, off by default).
+    #[serde(default)]
+    pub cvr_enabled: bool,
 }
 
 impl Default for PipelineConfig {
@@ -126,6 +131,7 @@ impl Default for PipelineConfig {
             context_boost: 0.15,
             context_window: 5,
             ner_enabled: false,
+            cvr_enabled: false,
         }
     }
 }
@@ -136,6 +142,7 @@ pub struct PipelineConfigOverrides {
     pub context_boost: Option<f64>,
     pub context_window: Option<usize>,
     pub ner_enabled: Option<bool>,
+    pub cvr_enabled: Option<bool>,
 }
 
 impl PipelineConfig {
@@ -162,6 +169,9 @@ impl PipelineConfig {
         if let Some(ner_enabled) = overrides.ner_enabled {
             config.ner_enabled = ner_enabled;
         }
+        if let Some(cvr_enabled) = overrides.cvr_enabled {
+            config.cvr_enabled = cvr_enabled;
+        }
         config
     }
 }
@@ -177,6 +187,7 @@ mod tests {
         EntityType::CreditCard,
         EntityType::Ssn,
         EntityType::Cpr,
+        EntityType::Cvr,
         EntityType::Iban,
         EntityType::IpAddress,
         EntityType::Location,

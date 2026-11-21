@@ -19,6 +19,7 @@ describe('EntityType contract', () => {
       'CREDIT_CARD',
       'SSN',
       'CPR',
+      'CVR',
       'IBAN',
       'IP_ADDRESS',
       'LOCATION',

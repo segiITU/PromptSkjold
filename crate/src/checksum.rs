@@ -8,10 +8,27 @@ pub fn validate(span: &PiiSpan) -> bool {
         EntityType::Iban => validate_iban(&span.text),
         EntityType::Ssn => validate_ssn_format(&span.text),
         EntityType::Cpr => validate_cpr(&span.text),
+        EntityType::Cvr => validate_cvr(&span.text),
         EntityType::IpAddress => validate_ip_value(&span.text),
         // No checksum for other types — pass through
         _ => true,
     }
+}
+
+/// Danish CVR number: eight digits (spaces allowed between pairs) whose weighted sum with the weights
+/// 2, 7, 6, 5, 4, 3, 2, 1 is divisible by 11. A leading 0 is never issued.
+pub fn validate_cvr(text: &str) -> bool {
+    let digits: Vec<u32> = text
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .map(|c| c.to_digit(10))
+        .collect::<Option<Vec<_>>>()
+        .unwrap_or_default();
+    if digits.len() != 8 || digits[0] == 0 {
+        return false;
+    }
+    const WEIGHTS: [u32; 8] = [2, 7, 6, 5, 4, 3, 2, 1];
+    digits.iter().zip(WEIGHTS).map(|(d, w)| d * w).sum::<u32>() % 11 == 0
 }
 
 /// An IPv4 match is already bounded by its pattern. An IPv6 match (it has a colon) must hold a digit

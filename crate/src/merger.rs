@@ -115,6 +115,7 @@ fn is_authoritative_structured_type(entity_type: EntityType) -> bool {
             | EntityType::Iban
             | EntityType::Ssn
             | EntityType::Cpr
+            | EntityType::Cvr
             | EntityType::Password
             | EntityType::Email
             | EntityType::Phone

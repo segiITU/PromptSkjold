@@ -2,6 +2,7 @@ export type GroupName =
   | 'Identity'
   | 'Contact'
   | 'Financial'
+  | 'Company'
   | 'Network'
   | 'Location'
   | 'Password'
@@ -16,6 +17,7 @@ export type EntityType =
   | 'CREDIT_CARD'
   | 'SSN'
   | 'CPR'
+  | 'CVR'
   | 'IBAN'
   | 'IP_ADDRESS'
   | 'LOCATION'
@@ -39,6 +41,7 @@ export const ENTITY_TYPES: readonly EntityType[] = [
   'CREDIT_CARD',
   'SSN',
   'CPR',
+  'CVR',
   'IBAN',
   'IP_ADDRESS',
   'LOCATION',
@@ -79,6 +82,8 @@ export interface PipelineConfig {
   context_boost: number;
   context_window: number;
   ner_enabled: boolean;
+  /** Look for Danish CVR numbers (the user switch, off by default). */
+  cvr_enabled?: boolean;
 }
 
 export type NerProviderMode = 'off' | 'fixture' | 'transformers';

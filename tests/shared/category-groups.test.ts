@@ -100,6 +100,7 @@ describe('GROUP_DEFAULT_ON', () => {
       Identity: true,
       Contact: true,
       Financial: true,
+      Company: false,
       Password: true,
       Location: false,
       Network: false,
@@ -120,8 +121,8 @@ describe('GROUP_DEFAULT_ON', () => {
 // --- GROUP_NAMES completeness ---
 
 describe('GROUP_NAMES', () => {
-  test('has exactly 8 groups', () => {
-    expect(GROUP_NAMES).toHaveLength(8);
+  test('has exactly 9 groups', () => {
+    expect(GROUP_NAMES).toHaveLength(9);
   });
 
   test('lists the groups that are on by default first, with Password before Network', () => {
@@ -129,6 +130,7 @@ describe('GROUP_NAMES', () => {
       'Identity',
       'Contact',
       'Financial',
+      'Company',
       'Password',
       'Location',
       'Network',

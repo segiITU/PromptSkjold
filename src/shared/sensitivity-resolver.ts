@@ -15,6 +15,7 @@ export const CATEGORY_THRESHOLDS: Record<EntityType, CategoryThreshold> = {
   CREDIT_CARD:  { baseline: 0.50, delta: 0.15 },
   SSN:          { baseline: 0.50, delta: 0.15 },
   CPR:          { baseline: 0.50, delta: 0.15 },
+  CVR:          { baseline: 0.50, delta: 0.15 },
   IBAN:         { baseline: 0.50, delta: 0.15 },
   BANK_ACCOUNT: { baseline: 0.50, delta: 0.15 },
   EMAIL:        { baseline: 0.40, delta: 0.20 },
