@@ -26,6 +26,8 @@ export const daPopup = {
   'st.unavailable': 'Ikke tilgængelig',
   'st.ready': 'Klar',
   'st.readyModel': 'Klar: {model}',
+  'st.ready.all': 'PromptSkjold er klar',
+  'st.details': 'Detaljer',
   'pp.generic':
     'PromptSkjold bruger en generel tilpasning til denne side, og siden kan være ændret. Det, du indsætter, bliver stadig gennemgået.',
   'pp.cpuTitle': 'Kører på processoren',

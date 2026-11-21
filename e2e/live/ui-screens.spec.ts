@@ -106,6 +106,11 @@ for (const lang of ['da', 'en'] as const) {
     await popup.goto(`${base}/popup/popup.html`);
     await popup.waitForTimeout(1500);
     await popup.screenshot({ path: path.join(OUT, `popup-${lang}.png`) });
+    // the single status line, with its details opened
+    await popup.getByText(lang === 'da' ? 'Detaljer' : 'Details', { exact: true }).click();
+    await popup.waitForTimeout(200);
+    await popup.screenshot({ path: path.join(OUT, `popup-${lang}-status-details.png`) });
+    await popup.getByText(lang === 'da' ? 'Detaljer' : 'Details', { exact: true }).click();
     for (const tab of [1, 2, 3]) {
       const tabs = popup.getByRole('tab');
       if ((await tabs.count()) > tab) {

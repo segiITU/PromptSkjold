@@ -83,6 +83,7 @@ The first release of PromptSkjold, the Danish and English fork of Privacy Guardr
 ### Look and feel
 
 - A new PromptSkjold interface, with new icons, bundled fonts, and the wordmark and logo on the settings page and in the welcome guide.
+- The popup shows one status instead of three: "PromptSkjold er klar" with a green light when everything is ready, or the most important problem (checks off, patterns not loaded, Local AI failed, loading or off). The model and pattern status are under "Detaljer".
 - A short intro on the Beskyttelse tab, category icons in the review, Danish and English controls, and highlighted findings on the Test tab.
 
 ### For developers

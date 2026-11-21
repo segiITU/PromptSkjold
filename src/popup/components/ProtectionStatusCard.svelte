@@ -3,7 +3,8 @@
 	import type { StatusPill } from '../popup-model.svelte';
 	import type { ComposerMatchState } from '../../shared/message-types';
 	import type { ResourceSummary } from '../../shared/popup-resource-summary';
-	import { tr } from '../../shared/i18n/store';
+	import { tr, language } from '../../shared/i18n/store';
+	import { overallStatus } from '../overall-status';
 
 	let { enabled, wasmStatus, nerStatus, cpuFallback, resourceSummary, composerMatch, retryLocalAi, retrying }: {
 		enabled: Writable<boolean>;
@@ -16,22 +17,30 @@
 		retrying: Writable<boolean>;
 	} = $props();
 
+	// Re-read when the interface language changes, too (the wording comes from the dictionary).
+	const status = $derived.by(() => {
+		void $language;
+		return overallStatus({ enabled: $enabled, ner: $nerStatus, wasm: $wasmStatus });
+	});
+
 	const tone = (t: string) => (t === 'ok' ? '' : t === 'danger' ? 'bad' : 'off');
 </script>
 
-<div class="pills" role="group" aria-label={$tr('st.label')}>
-	<span class="pk-pill" class:off={!$enabled}>
-		<span class={['pk-dot', !$enabled && 'off']}></span>
-		{$tr('st.protection')}: {$enabled ? $tr('st.on') : $tr('st.off')}
+<!-- One status: "PromptSkjold er klar" when all is well, otherwise the most important problem. The parts sit
+     behind "Detaljer" (works with keyboard and touch, unlike a tooltip). -->
+<div class="status" role="group" aria-label={$tr('st.label')}>
+	<span class={['pk-pill', tone(status.tone)]} role="status" aria-live="polite" title={status.details.join(' · ')}>
+		<span class={['pk-dot', tone(status.tone)]}></span>
+		{status.label}
 	</span>
-	<span class={['pk-pill', tone($nerStatus.tone)]} title={$nerStatus.title}>
-		<span class={['pk-dot', tone($nerStatus.tone)]}></span>
-		{$tr('st.localAi')}: {$nerStatus.label}
-	</span>
-	<span class={['pk-pill', tone($wasmStatus.tone)]} title={$wasmStatus.title}>
-		<span class={['pk-dot', tone($wasmStatus.tone)]}></span>
-		{$tr('st.engine')}: {$wasmStatus.label}
-	</span>
+	<details class="more">
+		<summary>{$tr('st.details')}</summary>
+		<ul>
+			<li>{status.details[0]}</li>
+			<li title={$nerStatus.title}>{status.details[1]}</li>
+			<li title={$wasmStatus.title}>{status.details[2]}</li>
+		</ul>
+	</details>
 </div>
 
 <p class="pk-fine" role="note">{$tr('common.aiNotice')}</p>
@@ -64,5 +73,9 @@
 {/if}
 
 <style>
-	.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+	.status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+	.more { font-size: 12px; color: var(--ink-3); }
+	.more summary { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+	.more ul { margin: 4px 0 0; padding-left: 16px; }
+	.more[open] { flex-basis: 100%; }
 </style>

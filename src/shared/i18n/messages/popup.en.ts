@@ -28,6 +28,8 @@ export const enPopup: Record<keyof typeof daPopup, string> = {
   'st.unavailable': 'Unavailable',
   'st.ready': 'Ready',
   'st.readyModel': 'Ready: {model}',
+  'st.ready.all': 'PromptSkjold is ready',
+  'st.details': 'Details',
   'pp.generic':
     'PromptSkjold is using a generic match of this page, and the site may have changed. What you paste is still reviewed.',
   'pp.cpuTitle': 'Running on the processor',
