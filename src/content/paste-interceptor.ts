@@ -63,6 +63,8 @@ export interface PasteInterceptorCallbacks {
    * something that could have accepted it.
    */
   onComposerLookup?: (match: ComposerMatch) => void;
+  /** The reviewed text could not be put into the message box (the page did not take it). */
+  onInsertFailed?: (text: string) => void;
 }
 
 export interface PasteInterceptorOptions {
@@ -77,7 +79,17 @@ export interface PasteInterceptorOptions {
  * two cases are tracked separately.
  */
 type SavedSelection =
-  | { kind: 'range'; range: Range; inputElement: HTMLElement }
+  | {
+      kind: 'range';
+      range: Range;
+      inputElement: HTMLElement;
+      /**
+       * The same caret as text offsets into the editor. Rich editors (ProseMirror, Quill) rebuild their DOM
+       * while the review is open, which leaves `range` pointing into nodes that are no longer in the page.
+       */
+      startOffset: number;
+      endOffset: number;
+    }
   | {
       kind: 'formControl';
       start: number;
@@ -225,10 +237,15 @@ export class PasteInterceptor {
     } else {
       const selection = window.getSelection();
       if (selection && selection.rangeCount > 0) {
+        const range = selection.getRangeAt(0).cloneRange();
+        const startOffset = textOffsetOf(inputElement, range.startContainer, range.startOffset);
+        const endOffset = textOffsetOf(inputElement, range.endContainer, range.endOffset);
         this.savedSelection = {
           kind: 'range',
-          range: selection.getRangeAt(0).cloneRange(),
+          range,
           inputElement,
+          startOffset: startOffset ?? textLengthOf(inputElement),
+          endOffset: endOffset ?? startOffset ?? textLengthOf(inputElement),
         };
       }
     }
@@ -373,8 +390,15 @@ export class PasteInterceptor {
 
     const selection = window.getSelection();
     if (selection) {
+      // The saved range is live: when the editor replaces its nodes while the review is open, the browser
+      // moves it to the start of the editor. It is only trusted while it still covers the same text offsets;
+      // otherwise the caret is rebuilt from those offsets in the editor's current DOM.
+      const root = saved.inputElement;
+      const intact =
+        textOffsetOf(root, saved.range.startContainer, saved.range.startOffset) === saved.startOffset &&
+        textOffsetOf(root, saved.range.endContainer, saved.range.endOffset) === saved.endOffset;
       selection.removeAllRanges();
-      selection.addRange(saved.range);
+      selection.addRange(intact ? saved.range : rangeAtTextOffsets(root, saved.startOffset, saved.endOffset));
     }
   }
 
@@ -411,8 +435,79 @@ export class PasteInterceptor {
     }
 
     this.restoreSelection();
+    const before = composerText(input);
     this.adapter.insertText(input, text);
+    // Some editors apply an insert a moment later; only a box that is still unchanged then has refused it.
+    if (composerText(input) !== before) return;
+    setTimeout(() => {
+      if (composerText(input) === before) this.callbacks.onInsertFailed?.(text);
+    }, INSERT_CHECK_MS);
   }
+}
+
+/** How long an editor may take to apply an insert before it counts as refused. */
+const INSERT_CHECK_MS = 300;
+
+function composerText(element: HTMLElement): string {
+  return isTextFormControl(element) ? element.value : element.textContent ?? '';
+}
+
+function textLengthOf(root: Node): number {
+  return root.textContent?.length ?? 0;
+}
+
+/** The position (container, offset) as an offset into the concatenated text of `root`, or null outside it. */
+export function textOffsetOf(root: Node, container: Node, offset: number): number | null {
+  if (container !== root && !root.contains(container)) return null;
+  let before = 0;
+  let target: Node | null;
+  if (container.nodeType === Node.TEXT_NODE) {
+    target = container;
+  } else {
+    // An element position: the text before its `offset`-th child.
+    target = container.childNodes[offset] ?? null;
+    if (!target) {
+      // After the last child: everything up to the end of `container`.
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (container === node || container.contains(node) || precedes(node, container)) before += node.textContent?.length ?? 0;
+      }
+      return before;
+    }
+    offset = 0;
+  }
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node === target) return before + offset;
+    if (target.contains(node) || !precedes(node, target)) return before;
+    before += node.textContent?.length ?? 0;
+  }
+  return before;
+}
+
+function precedes(a: Node, b: Node): boolean {
+  return Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+}
+
+/** A range in `root`'s current DOM covering the text offsets `start`..`end` (clamped to its text). */
+export function rangeAtTextOffsets(root: Node, start: number, end: number): Range {
+  const range = document.createRange();
+  const place = (offset: number, setter: (node: Node, at: number) => void): void => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let seen = 0;
+    let last: Node | null = null;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const length = node.textContent?.length ?? 0;
+      if (offset <= seen + length) return setter(node, offset - seen);
+      seen += length;
+      last = node;
+    }
+    if (last) setter(last, last.textContent?.length ?? 0);
+    else setter(root, root.childNodes.length);
+  };
+  place(start, (node, at) => range.setStart(node, at));
+  place(Math.max(start, end), (node, at) => range.setEnd(node, at));
+  return range;
 }
 
 /**

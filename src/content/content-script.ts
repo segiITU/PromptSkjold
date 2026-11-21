@@ -1439,6 +1439,8 @@ const interceptor = new PasteInterceptor(adapter, {
   onExplicitCancelDecision: async () => chooseAfterExplicitScanCancel(),
 
   onComposerLookup: reportComposerLookup,
+  // The page did not take the reviewed text: say so rather than leaving the box unchanged without a word.
+  onInsertFailed: () => showIndicator(t('ind.insertFailed'), 8000),
 }, {
   waitForReady: () => pasteInterceptorReady,
 });

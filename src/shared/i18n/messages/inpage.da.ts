@@ -100,6 +100,7 @@ export const daInpage = {
   'ind.notSent': 'Beskeden blev ikke sendt. Din tekst står stadig i feltet',
   'ind.nothingReplaced': 'Intet blev erstattet, så intet blev indsat eller sendt.',
   'ind.pasteBlocked': 'Blokeret: teksten er ikke indsat',
+  'ind.insertFailed': 'Den erstattede tekst kunne ikke sættes ind i beskedfeltet. Klik i feltet, og indsæt teksten igen',
   'ind.nothingActionable': '✓ Ingen personoplysninger at handle på',
   'ind.nothingFound': '✓ Ingen personoplysninger fundet',
   'ind.replaced.one': '\u{1F512} 1 værdi erstattet',

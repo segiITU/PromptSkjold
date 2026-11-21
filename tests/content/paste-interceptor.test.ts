@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 
 import { PasteInterceptor, type PasteInterceptorCallbacks } from '../../src/content/paste-interceptor';
-import type { SiteAdapter } from '../../src/content/site-adapters/adapter-interface';
+import { insertTextCompat, type SiteAdapter } from '../../src/content/site-adapters/adapter-interface';
 import { DEFAULT_SETTINGS } from '../../src/shared/constants';
 
 describe('PasteInterceptor', () => {
@@ -702,6 +702,85 @@ describe('PasteInterceptor', () => {
 
       expect(insertText).toHaveBeenCalledWith(composer, 'Redacted [PERSON_1] text.');
 
+      interceptor.stop();
+    });
+  });
+
+  describe('inserting into a message box that already holds text', () => {
+    const reviewed = 'Skriv til [EMAIL_1] om sagen.';
+
+    function editorFixture(callbacks = makeCallbacks()) {
+      const editor = document.createElement('div');
+      editor.setAttribute('contenteditable', 'true');
+      editor.innerHTML = '<p>Tidligere tekst. Mere tekst.</p>';
+      document.body.append(editor);
+      const interceptor = new PasteInterceptor({ ...adapter, getInputElement: () => editor, insertText: insertTextCompat }, callbacks);
+      interceptor.start();
+      return { editor, interceptor, callbacks };
+    }
+
+    function caretAt(node: Node, offset: number) {
+      const range = document.createRange();
+      range.setStart(node, offset);
+      range.collapse(true);
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+
+    it('lands at the caret of the paste even when the editor re-rendered its DOM and the selection moved elsewhere during the review', () => {
+      (chrome.runtime.sendMessage as jest.Mock).mockResolvedValue(new Promise(() => undefined));
+      const { editor, interceptor } = editorFixture();
+      // caret after "Tidligere tekst. "
+      caretAt(editor.querySelector('p')!.firstChild!, 'Tidligere tekst. '.length);
+      editor.dispatchEvent(pasteEvent('Skriv til anna.berg@syntetisk-firma.test om sagen.'));
+      // While the review is open: the user selects text in the review (the selection leaves the editor), and
+      // the editor rebuilds its DOM with the same text (ProseMirror and Quill do this), so the saved range
+      // points into nodes that are no longer in the page.
+      const outside = document.createElement('div');
+      outside.textContent = 'tekst i gennemsynet';
+      document.body.append(outside);
+      caretAt(outside.firstChild!, 3);
+      editor.innerHTML = editor.innerHTML;
+      interceptor.pasteAnonymized(reviewed);
+      expect(editor.textContent).toBe('Tidligere tekst. ' + reviewed + 'Mere tekst.');
+      expect(outside.textContent).toBe('tekst i gennemsynet');
+      interceptor.stop();
+    });
+
+    it('says so instead of dropping the text silently when it cannot be inserted', () => {
+      (chrome.runtime.sendMessage as jest.Mock).mockResolvedValue(new Promise(() => undefined));
+      const callbacks = makeCallbacks();
+      callbacks.onInsertFailed = jest.fn();
+      const { editor, interceptor } = editorFixture(callbacks);
+      caretAt(editor.querySelector('p')!.firstChild!, 3);
+      editor.dispatchEvent(pasteEvent('Skriv til anna.berg@syntetisk-firma.test om sagen.'));
+      // the page swallows every insertion
+      (interceptor as unknown as { adapter: SiteAdapter }).adapter = { ...adapter, getInputElement: () => editor, insertText: () => undefined };
+      jest.useFakeTimers();
+      try {
+        interceptor.pasteAnonymized(reviewed);
+        expect(callbacks.onInsertFailed).not.toHaveBeenCalled(); // an editor may apply it a moment later
+        jest.advanceTimersByTime(400);
+        expect(callbacks.onInsertFailed).toHaveBeenCalledWith(reviewed);
+      } finally {
+        jest.useRealTimers();
+      }
+      interceptor.stop();
+    });
+
+    it('keeps the earlier text of a textarea and inserts at the saved caret', () => {
+      (chrome.runtime.sendMessage as jest.Mock).mockResolvedValue(new Promise(() => undefined));
+      const input = document.createElement('textarea');
+      input.value = 'Tidligere tekst. ';
+      document.body.append(input);
+      const interceptor = new PasteInterceptor({ ...adapter, getInputElement: () => input, insertText: insertTextCompat }, makeCallbacks());
+      interceptor.start();
+      input.setSelectionRange(input.value.length, input.value.length);
+      input.dispatchEvent(pasteEvent('Skriv til anna.berg@syntetisk-firma.test om sagen.'));
+      input.setSelectionRange(0, 0);
+      interceptor.pasteAnonymized(reviewed);
+      expect(input.value).toBe('Tidligere tekst. ' + reviewed);
       interceptor.stop();
     });
   });

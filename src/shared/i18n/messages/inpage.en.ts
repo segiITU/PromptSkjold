@@ -101,6 +101,7 @@ export const enInpage: Record<keyof typeof daInpage, string> = {
   'ind.notSent': 'Message not sent — your text is still in the box',
   'ind.nothingReplaced': 'Nothing was replaced, so nothing was pasted or sent.',
   'ind.pasteBlocked': 'Blocked: the text was not pasted',
+  'ind.insertFailed': 'The replaced text could not be put into the message box. Click in the box and paste the text again',
   'ind.nothingActionable': '✓ No actionable personal data found',
   'ind.nothingFound': '✓ No personal data found',
   'ind.replaced.one': '\u{1F512} 1 item(s) replaced',
