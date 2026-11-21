@@ -17,8 +17,8 @@ Supported beta sites:
 | Identity | `PERSON`, `USERNAME`, `ID_DOCUMENT`, `BIRTH_DATE`, `JOB_TITLE` | Yes |
 | Contact | `EMAIL`, `PHONE`, `ADDRESS` | Yes |
 | Financial (money and ID numbers) | `CREDIT_CARD`, `IBAN`, `BANK_ACCOUNT`, `SSN`, `CPR`, `FINANCIAL_INFO` | Yes |
-| CVR numbers | `CVR` | No |
 | Password | `PASSWORD` | Yes |
+| CVR numbers | `CVR` | No |
 | Location | `LOCATION` | No |
 | Network | `IP_ADDRESS` | No |
 | Organization | `ORGANIZATION` | No |

@@ -19,10 +19,10 @@ The first release of PromptSkjold, the Danish and English fork of Privacy Guardr
 - E-mail addresses with Danish letters (`søren@firma.dk`).
 - A password written straight after its keyword (`Adgangskoden Køkkenhave#82`), and user names and passwords inside web addresses.
 - Salary and debt amounts in GBP, NOK, SEK and CHF.
-- CVR numbers, under a new "CVR-numre" switch next to Penge og id-numre. It is off by default. When on, an 8-digit number (also written `29 40 34 73`) counts as a CVR number only with `CVR`, `CVR-nr.`, `virksomhedsnummer` or `SE-nr.` right before it and a valid check digit. It is replaced by `[CVR_1]` or a made-up number that passes the same check. While it is off, nothing changes.
+- CVR numbers, under a new "CVR-numre" switch right after Adgangskoder. It is off by default. When on, an 8-digit number (also written `29 40 34 73`) counts as a CVR number only with `CVR`, `CVR-nr.`, `virksomhedsnummer` or `SE-nr.` right before it and a valid check digit. It is replaced by `[CVR_1]` or a made-up number that passes the same check. While it is off, nothing changes.
 - Names with particles such as `í`, `van der` or `de` (`Rói í Dali`) are kept as one name.
 - Lowercase text is checked too. Fewer order numbers are taken for phone numbers.
-- Only Identitet, Kontakt, Penge og id-numre and Adgangskoder are checked by default. Netværk, Steder, Organisationer and Svage signaler are off until you switch them on, and a category you have already changed keeps your choice. Adgangskoder is now listed before Netværk.
+- Only Identitet, Kontakt, Penge og id-numre and Adgangskoder are checked by default. Netværk, Steder, Organisationer and Svage signaler are off until you switch them on, and a category you have already changed keeps your choice. The list now starts with the categories that are on: Identitet, Kontakt, Penge og id-numre and Adgangskoder.
 - Known limits are listed in `docs/user/detected-categories-and-limitations.md`.
 
 ### Files and pictures

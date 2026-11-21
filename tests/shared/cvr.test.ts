@@ -20,11 +20,11 @@ describe('CVR numbers', () => {
     expect(placeholder('CVR', 1)).toBe('[CVR_1]');
   });
 
-  test('have their own switch, right after "Penge og id-numre", off by default', () => {
+  test('have their own switch, right after "Adgangskoder", off by default', () => {
     expect(groupForEntity('CVR')).toBe('Company');
     expect(GROUP_DEFAULT_ON.Company).toBe(false);
-    expect(GROUP_NAMES.indexOf('Company')).toBe(GROUP_NAMES.indexOf('Financial') + 1);
-    expect(FLAG_GROUPS.map((group) => group.id)).toContain('Company');
+    expect(GROUP_NAMES.slice(0, 5)).toEqual(['Identity', 'Contact', 'Financial', 'Password', 'Company']);
+    expect(FLAG_GROUPS.map((group) => group.id).slice(0, 5)).toEqual(['Identity', 'Contact', 'Financial', 'Password', 'Company']);
     const span: PiiSpan = { start: 0, end: 8, entity_type: 'CVR', score: 0.95, text: '29403473', source: 'regex' };
     expect(filterByGroup([span], defaultGroupsEnabled())).toEqual([]);
     expect(filterByGroup([span], { ...defaultGroupsEnabled(), Company: true })).toEqual([span]);
