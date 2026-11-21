@@ -173,7 +173,7 @@ describe('SubmitInterceptor', () => {
     enter();
     await flush();
     interceptor!.submitReplaced('Email [EMAIL_1] now');
-    await new Promise((r) => setTimeout(r, 20));
+    await new Promise((r) => setTimeout(r, 400));
 
     expect(textarea.value).toBe('Email [EMAIL_1] now');
     expect(sendClicks).toHaveBeenCalledTimes(1);
@@ -345,6 +345,71 @@ describe('SubmitInterceptor', () => {
     enter();
     await flush();
     expect(sendClicks).not.toHaveBeenCalled();
+  });
+
+  describe('after "Replace" on a typed message', () => {
+    // A rich editor (ProseMirror, Quill) or a framework keeps its own copy of the draft and learns about a DOM
+    // edit a moment later. The site's send reads that copy, not the DOM.
+    const pageWithLaggingState = (syncDelay: 'microtask' | 'timer', revertTo?: string) => {
+      let pageState = textarea.value;
+      const sent: string[] = [];
+      adapter.insertText = jest.fn((el: HTMLElement, text: string) => {
+        (el as HTMLTextAreaElement).value = text;
+        const sync = () => {
+          if (revertTo !== undefined) (el as HTMLTextAreaElement).value = revertTo;
+          else pageState = (el as HTMLTextAreaElement).value;
+        };
+        if (syncDelay === 'microtask') queueMicrotask(sync);
+        else setTimeout(sync, 10);
+      });
+      sendButton.addEventListener('click', () => sent.push(pageState));
+      return sent;
+    };
+
+    it('sends only after the page has taken the replaced text', async () => {
+      const callbacks = start();
+      textarea.value = 'Email peter@example.com now';
+      const sent = pageWithLaggingState('microtask');
+      mockDetection([EMAIL_SPAN]);
+
+      enter();
+      await flush();
+      interceptor!.submitReplaced('Email [EMAIL_1] now');
+      await new Promise((r) => setTimeout(r, 400));
+
+      expect(sent).toEqual(['Email [EMAIL_1] now']);
+      expect(callbacks.onError).not.toHaveBeenCalled();
+    });
+
+    it('does not send when the page puts the original text back', async () => {
+      const callbacks = start();
+      textarea.value = 'Email peter@example.com now';
+      const sent = pageWithLaggingState('timer', 'Email peter@example.com now');
+      mockDetection([EMAIL_SPAN]);
+
+      enter();
+      await flush();
+      interceptor!.submitReplaced('Email [EMAIL_1] now');
+      await new Promise((r) => setTimeout(r, 400));
+
+      expect(sent).toEqual([]);
+      expect(callbacks.onError).toHaveBeenCalled();
+    });
+
+    it('does not send when the insert did not change the message box', async () => {
+      const callbacks = start();
+      textarea.value = 'Email peter@example.com now';
+      adapter.insertText = jest.fn();
+      mockDetection([EMAIL_SPAN]);
+
+      enter();
+      await flush();
+      interceptor!.submitReplaced('Email [EMAIL_1] now');
+      await new Promise((r) => setTimeout(r, 400));
+
+      expect(sendClicks).not.toHaveBeenCalled();
+      expect(callbacks.onError).toHaveBeenCalled();
+    });
   });
 
   it('does nothing when disabled', () => {

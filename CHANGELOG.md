@@ -43,6 +43,7 @@ The first release of PromptSkjold, the Danish and English fork of Privacy Guardr
 
 - One person, one replacement. "Sebastian Gilson ... Sebastian ... Gilson" becomes `[PERSON_1]` all three times, and with made-up values "Mads Askelvig ... Mads ... Askelvig". This also holds with "Husk på tværs af samtaler" on and in replaced files. A first name shared by two people in the text ("Anna Berg" and "Anna Holm") is not tied to either, and the review preview now numbers people rather than mentions.
 - A message is held, not sent, if the check cannot run. Your approval is tied to the exact text you reviewed and to the conversation, so resending, an old paste or cancelling cannot get around the review.
+- "Erstat og indsæt" on a typed message sends only once the page itself has taken the replaced text. Before, the send could fire in the same instant as the replacement, so a site whose editor had not yet caught up could send the original text; now the message is held, and your text stays in the box, if the page did not keep the replacement.
 - If a site changes and its message box is not found, pressing Enter in the field you are typing in is held and checked like a send. The status chip on the page says the box was taken on a guess.
 - You are warned when a box that is not checked on send, such as the box for editing an earlier message, holds personal data.
 - If the extension cannot start on a page, a chip stays on the page until you reload it.

@@ -16,6 +16,8 @@ import { editableHostOf, isPlausibleComposerTarget } from './paste-interceptor';
 
 /** How long to wait for the site's send button to become clickable. */
 const SEND_BUTTON_WAIT_MS = 1000;
+/** How long replaced text is given to reach the page's own state before the site's send is triggered. */
+const INSERT_SETTLE_MS = 150;
 /** After a scan failure, a second attempt inside this window is sent unscanned. */
 const FAILED_SCAN_RETRY_WINDOW_MS = 15000;
 
@@ -175,10 +177,26 @@ export class SubmitInterceptor {
   submitReplaced(text: string): void {
     const composer = this.composer;
     if (!this.ensureSnapshot() || !composer) return;
+    const version = this.operationVersion;
     selectAllInComposer(composer);
     this.adapter.insertText(composer, text);
     this.composerText = text;
-    void this.triggerSend();
+    void this.sendAfterPageSettles(version);
+  }
+
+  /**
+   * Send the replaced text only once the page itself holds it.
+   *
+   * A rich editor or framework learns about a DOM edit a moment after it happens, and the site's send reads its
+   * own copy of the draft, not the DOM. Clicking send in the same tick as the insert can therefore send the
+   * original text. After a pause the composer must still read exactly the replaced text; if the page put
+   * something else back, nothing is sent.
+   */
+  private async sendAfterPageSettles(version: number): Promise<void> {
+    await delay(INSERT_SETTLE_MS);
+    if (version !== this.operationVersion) return;
+    if (!this.ensureSnapshot()) return;
+    await this.triggerSend();
   }
 
   /** Review dismissed: leave the composer as is and do not send. */
