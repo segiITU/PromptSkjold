@@ -101,6 +101,18 @@ describe('split PERSON detections are joined', () => {
     ]);
   });
 
+  it('joins a lowercase first and last name (lowercase text is checked too)', () => {
+    const text = 'ring til sebastian gilson i morgen';
+    const out = run(text, [find(text, 'sebastian', 'PERSON'), find(text, 'gilson', 'PERSON')]);
+    expect(texts(out)).toEqual(['sebastian gilson']);
+  });
+
+  it('joins across a no-break space', () => {
+    const text = 'Hej Sebastian Gilson';
+    const out = run(text, [find(text, 'Sebastian', 'PERSON'), find(text, 'Gilson', 'PERSON')]);
+    expect(texts(out)).toEqual(['Sebastian Gilson']);
+  });
+
   it('does not join lowercase continuations or very long chains', () => {
     const text = 'Hans og Grethe Marie Anne Kirstine Sofie Larsen';
     const out = run(text, [find(text, 'Hans', 'PERSON'), find(text, 'Grethe Marie Anne', 'PERSON'), find(text, 'Kirstine Sofie Larsen', 'PERSON')]);

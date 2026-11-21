@@ -10,6 +10,41 @@ function span(text: string, source: string, type: PiiSpan['entity_type'], score 
 const state = (s: PiiSpan, enabled = true): ViewSpanState => ({ span: s, enabled, entityType: s.entity_type, whitelisted: false });
 const label = (t: string) => t;
 
+function spanAt(text: string, source: string, from: number, type: PiiSpan['entity_type']): PiiSpan {
+  const idx = source.indexOf(text, from);
+  return { start: idx, end: idx + text.length, entity_type: type, score: 0.95, text, source: 'ner' };
+}
+
+describe('buildOverlayView: one person, one stand-in in the preview', () => {
+  const t = 'Sebastian Gilson skrev. Sebastian ringer, Gilson svarer. Anna Berg og Anna Holm; Anna Berg igen, Anna.';
+  const spans = [
+    spanAt('Sebastian Gilson', t, 0, 'PERSON'),
+    spanAt('Sebastian', t, 20, 'PERSON'),
+    spanAt('Gilson', t, 40, 'PERSON'),
+    spanAt('Anna Berg', t, 0, 'PERSON'),
+    spanAt('Anna Holm', t, 0, 'PERSON'),
+    spanAt('Anna Berg', t, 70, 'PERSON'),
+    spanAt('Anna', t, 90, 'PERSON'),
+  ];
+
+  it('numbers people, not mentions, when there is no vault resolver', () => {
+    const view = buildOverlayView({ text: t, states: spans.map((x) => state(x)), manuals: [], resolver: null, fresh: new Set(), label });
+    expect(view.tokens).toEqual({
+      0: '[PERSON_1]', 1: '[PERSON_1]', 2: '[PERSON_1]',
+      3: '[PERSON_2]', 4: '[PERSON_3]', 5: '[PERSON_2]', 6: '[PERSON_4]',
+    });
+  });
+
+  it('asks the resolver for the full name and shows the matching part of a made-up name', () => {
+    const made: Record<string, string> = { 'Sebastian Gilson': 'Mads Askelvig', 'Anna Berg': 'Emma Elmtoft', 'Anna Holm': 'Jonas Frostmark', Anna: 'Sofie Bolmstrup' };
+    const view = buildOverlayView({ text: t, states: spans.map((x) => state(x)), manuals: [], resolver: (x) => made[x.text] ?? '?', fresh: new Set(), label });
+    expect(view.tokens).toEqual({
+      0: 'Mads Askelvig', 1: 'Mads', 2: 'Askelvig',
+      3: 'Emma Elmtoft', 4: 'Jonas Frostmark', 5: 'Emma Elmtoft', 6: 'Sofie Bolmstrup',
+    });
+  });
+});
+
 describe('buildOverlayView', () => {
   const text = 'Hej Mette,\n\nskriv til mette@firma.dk.\n\nVh';
 

@@ -1,6 +1,7 @@
 import type { PiiSpan } from './message-types';
 import { EntityMap } from './entity-map';
 import { byteOffsetToStringIndex } from './text-offsets';
+import { linkPartialNames, partOfReplacement, type NameLink } from './person-links';
 import type { SyntheticLocale } from './language';
 import {
   type IdentityVaultData,
@@ -35,6 +36,8 @@ export interface AnonymizeResult {
 export interface VaultAnonymizeResult extends AnonymizeResult {
   vaultData: IdentityVaultData;
   recordsTouched: IdentityRecord[];
+  /** Per replacement (same order): the full name a bare first or last name was linked to, or null. */
+  links: Array<NameLink | null>;
 }
 
 /**
@@ -62,18 +65,21 @@ export function anonymize(
 
   // Sort spans by start position (should already be sorted from merger)
   const sorted = [...spans].sort((a, b) => a.start - b.start);
+  // A bare first or last name of a person named in full here gets that person's placeholder.
+  const links = linkPartialNames(sorted);
 
   let result = '';
   let cursor = 0;
   const replacements: Replacement[] = [];
 
-  for (const span of sorted) {
+  for (const [index, span] of sorted.entries()) {
     const start = byteOffsetToStringIndex(originalText, span.start);
     const end = byteOffsetToStringIndex(originalText, span.end);
     // Append text before this span
     result += originalText.slice(cursor, start);
     // Replace span with placeholder
-    const ph = entityMap.add(span);
+    const link = links.get(index);
+    const ph = entityMap.add(link ? { ...span, text: link.full } : span);
     result += ph;
     replacements.push({ start, end, text: ph });
     cursor = end;
@@ -120,25 +126,33 @@ export function anonymizeWithVault(
   const recordsTouched: IdentityRecord[] = [];
 
   if (spans.length === 0) {
-    return { text: originalText, entityMap, vaultData, recordsTouched, replacements: [] };
+    return { text: originalText, entityMap, vaultData, recordsTouched, replacements: [], links: [] };
   }
 
   const sorted = [...spans].sort((a, b) => a.start - b.start);
+  // A bare first or last name of a person named in full here belongs to that person's record.
+  const links = linkPartialNames(sorted);
   let result = '';
   let cursor = 0;
   const replacements: Replacement[] = [];
+  const linkList: Array<NameLink | null> = [];
 
-  for (const span of sorted) {
+  for (const [index, span] of sorted.entries()) {
     const start = byteOffsetToStringIndex(originalText, span.start);
     const end = byteOffsetToStringIndex(originalText, span.end);
 
     result += originalText.slice(cursor, start);
 
-    const { record } = upsertEntity(vaultData, span, Date.now(), defaultMode, locale);
+    const link = links.get(index);
+    linkList.push(link ?? null);
+    const { record } = upsertEntity(vaultData, link ? { ...span, text: link.full } : span, Date.now(), defaultMode, locale);
     recordsTouched.push(record);
 
-    const replacement = activeReplacement(record, defaultMode);
-    entityMap.addExternal(replacement, record.originalText);
+    const whole = activeReplacement(record, defaultMode);
+    const replacement = link ? partOfReplacement(whole, link) : whole;
+    if (!link) entityMap.addExternal(replacement, record.originalText);
+    // A made-up first or last name on its own leads back to the person's own first or last name.
+    else if (replacement !== whole) entityMap.addExternal(replacement, span.text);
     result += replacement;
     replacements.push({ start, end, text: replacement });
     cursor = end;
@@ -146,5 +160,5 @@ export function anonymizeWithVault(
 
   result += originalText.slice(cursor);
 
-  return { text: result, entityMap, vaultData, recordsTouched, replacements };
+  return { text: result, entityMap, vaultData, recordsTouched, replacements, links: linkList };
 }

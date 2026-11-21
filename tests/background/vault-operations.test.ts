@@ -135,3 +135,29 @@ describe('serialized vault operations', () => {
     expect(result.entries).toEqual([['[PERSON_2]', 'Bob']]);
   });
 });
+
+describe('one person, one stand-in through the background vault', () => {
+  const text = 'Sebastian Gilson skrev. Sebastian ringer, og Gilson svarer.';
+  const at = (value: string, from = 0): PiiSpan => {
+    const start = text.indexOf(value, from);
+    return { start, end: start + value.length, text: value, entity_type: 'PERSON', source: 'ner', score: 0.95 };
+  };
+  const spans = [at('Sebastian Gilson'), at('Sebastian', 20), at('Gilson', 30)];
+
+  test('placeholder mode', async () => {
+    const db = backing();
+    const result = await db.execute({ kind: 'anonymize', text, spans, mode: 'placeholder', locale: 'da' });
+    expect(result.text).toBe('[PERSON_1] skrev. [PERSON_1] ringer, og [PERSON_1] svarer.');
+    expect(db.stored().records).toHaveLength(1);
+  });
+
+  test('synthetic mode: the bare names become the made-up first and last name, and lead back to the originals', async () => {
+    const db = backing();
+    const result = await db.execute({ kind: 'anonymize', text, spans, mode: 'synthetic', locale: 'da' });
+    const synthetic = db.stored().records[0].syntheticValue;
+    const [first, last] = synthetic.split(' ');
+    expect(result.text).toBe(`${synthetic} skrev. ${first} ringer, og ${last} svarer.`);
+    expect(result.replacements!.map((r) => r.text)).toEqual([synthetic, first, last]);
+    expect(result.entries).toEqual(expect.arrayContaining([[synthetic, 'Sebastian Gilson'], [first, 'Sebastian'], [last, 'Gilson']]));
+  });
+});

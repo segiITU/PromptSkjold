@@ -1,4 +1,5 @@
 import { anonymizeWithVault } from '../shared/anonymizer';
+import { partOfReplacement } from '../shared/person-links';
 import { placeholder } from '../shared/constants';
 import { ENTITY_TYPES, type EntityType, type PiiSpan } from '../shared/message-types';
 import {
@@ -89,9 +90,13 @@ export function createVaultOperationExecutor(
           const anonymized = anonymizeWithVault(operation.text, operation.spans, vault, operation.mode, undefined, operation.locale);
           // New synthetic values can also collide with a custom/imported replacement. Use the token in that case.
           reconcile(vault);
-          const replacements = anonymized.replacements.map((replacement, index) => ({
-            ...replacement, text: activeReplacement(anonymized.recordsTouched[index], operation.mode),
-          }));
+          const rendered = (index: number): string => {
+            const whole = activeReplacement(anonymized.recordsTouched[index], operation.mode);
+            const link = anonymized.links[index];
+            // A bare first or last name of a person named in full gets that person's stand-in (or its matching part).
+            return link ? partOfReplacement(whole, link) : whole;
+          };
+          const replacements = anonymized.replacements.map((replacement, index) => ({ ...replacement, text: rendered(index) }));
           let text = '';
           let cursor = 0;
           for (const replacement of replacements) {
@@ -99,8 +104,14 @@ export function createVaultOperationExecutor(
             cursor = replacement.end;
           }
           text += operation.text.slice(cursor);
-          result = { vault, text, replacements, entries: anonymized.recordsTouched.map(record =>
-            [activeReplacement(record, operation.mode), record.originalText]) };
+          result = { vault, text, replacements, entries: anonymized.recordsTouched.map((record, index) => {
+            const link = anonymized.links[index];
+            const token = rendered(index);
+            // A made-up first or last name leads back to the person's own first or last name.
+            return link && token !== activeReplacement(record, operation.mode)
+              ? [token, operation.text.slice(replacements[index].start, replacements[index].end)]
+              : [activeReplacement(record, operation.mode), record.originalText];
+          }) };
           break;
         }
         case 'update': {

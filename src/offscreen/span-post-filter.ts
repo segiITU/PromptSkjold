@@ -243,7 +243,9 @@ function propagateNames(text: string, spans: PiiSpan[], offsets: OffsetMap): Pii
  * - ADDRESS pieces with at most three characters of space, comma or line break between them, or a street and
  *   house number followed by a postcode and town (a floor such as "2. th." may sit between them);
  * - an ADDRESS that starts at a postcode is extended back over a street and house number right before it;
- * - PERSON pieces separated by a single space, or by one initial and a full stop ("Jens P. Nielsen").
+ * - PERSON pieces separated by a single space, or by one initial and a full stop ("Jens P. Nielsen"), when both
+ *   are capitalised or both lowercase. Wider gaps, tabs and line breaks are left alone: those separate table
+ *   cells and list items.
  *
  * (A rule span and a model span that overlap are already widened to their union in the Rust pipeline.)
  */
@@ -336,8 +338,10 @@ function mergeSplitSpans(text: string, spans: PiiSpan[], offsets: OffsetMap): Pi
       const tokens = prev.text.split(/\s+/).length + span.text.split(/\s+/).length + (NAME_INITIAL_GAP.test(gap) ? 1 : 0);
       join =
         (NAME_GAP.test(gap) || NAME_INITIAL_GAP.test(gap)) &&
-        /^\p{Lu}/u.test(prev.text) &&
-        /^\p{Lu}/u.test(span.text) &&
+        // Both capitalised, or both all lowercase (lowercase text is checked too): a lowercase word after a
+        // capitalised name is ordinary text, not more of the name.
+        ((/^\p{Lu}/u.test(prev.text) && /^\p{Lu}/u.test(span.text)) ||
+          (!/\p{Lu}/u.test(prev.text) && !/\p{Lu}/u.test(span.text))) &&
         tokens <= MAX_NAME_TOKENS;
     }
     if (join) out[out.length - 1] = union(text, offsets, prev, span);

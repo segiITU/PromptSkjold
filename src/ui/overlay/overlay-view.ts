@@ -7,6 +7,7 @@
  * HTML is escaped here.
  */
 import { byteOffsetToStringIndex } from '../../shared/text-offsets';
+import { linkPartialNames, partOfReplacement } from '../../shared/person-links';
 import { categoryOf, type Category } from '../../shared/design/categories';
 import type { EntityType, PiiSpan } from '../../shared/message-types';
 
@@ -152,16 +153,31 @@ export function buildOverlayView(input: ViewInput): OverlayView {
   const orig = nonOverlapping(sortMarkers(originalMarkers));
   const res = nonOverlapping(sortMarkers(resultMarkers));
 
-  // Replacement tokens, in text order, exactly as the plain preview used to compute them.
+  // Replacement tokens, in text order, as the replacement will emit them: one per person or value (the same
+  // text gets the same token), and a bare first or last name of a person named in full takes that person's.
   const counters: Record<string, number> = {};
+  const byValue = new Map<string, string>();
+  const tokenOf = (type: EntityType, value: string, span: PiiSpan): string => {
+    if (resolver) return resolver({ ...span, entity_type: type, text: value });
+    const key = `${type}|${value}`;
+    let token = byValue.get(key);
+    if (!token) {
+      counters[type] = (counters[type] || 0) + 1;
+      token = `[${type}_${counters[type]}]`;
+      byValue.set(key, token);
+    }
+    return token;
+  };
+  const links = linkPartialNames(res.map((m) => ({ text: text.slice(m.start, m.end), entity_type: m.type })));
   const tokenFor = new Map<Marker, string>();
   const tokens: Record<number, string> = {};
-  for (const m of res) {
-    counters[m.type] = (counters[m.type] || 0) + 1;
-    const token = resolver ? resolver({ ...m.span, entity_type: m.type }) : `[${m.type}_${counters[m.type]}]`;
+  res.forEach((m, i) => {
+    const link = links.get(i);
+    const value = text.slice(m.start, m.end);
+    const token = link ? partOfReplacement(tokenOf(m.type, link.full, m.span), link) : tokenOf(m.type, value, m.span);
     tokenFor.set(m, token);
     if (m.detected !== null) tokens[m.detected] = token;
-  }
+  });
 
   const ranges = paragraphRanges(text, [...orig, ...res]);
 
