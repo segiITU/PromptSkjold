@@ -9,7 +9,7 @@
 
   const { navigation, protection, categories, vault, test, settings } = createAppModels();
   const { activeTab, setActiveTab } = navigation;
-  const { enabled: protectionEnabled, version, modelLabel } = protection;
+  const { enabled: protectionEnabled, version } = protection;
 
   function onTabKeydown(event: KeyboardEvent) {
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
@@ -24,10 +24,11 @@
 <main class="pk-pop" aria-label="PromptSkjold">
   <header>
     <div class="pk-pop-head">
-      <img src="/assets/logo.png" alt="" width="32" height="32" />
+      <!-- Grey while PromptSkjold is switched off, like the toolbar icon on a page it does not protect. -->
+      <img src={$protectionEnabled ? "/assets/logo.png" : "/assets/icons/inactive-128.png"} alt="" width="32" height="32" />
       <h1 class="pk-pop-name">
         <span class="wordmark">PromptSkjold</span>
-        <small>v{$version}{$modelLabel ? ` · ${$modelLabel}` : ""}</small>
+        <small>v{$version}</small>
       </h1>
       <Toggle checked={$protectionEnabled} label={$tr("hero.switch")} onchange={(checked) => protection.setEnabled(checked)} />
     </div>
@@ -64,10 +65,13 @@
       <DetectTab {categories} />
     {:else if $activeTab === "test"}
       <TestTab
+        {protection}
         testInput={test.testInput}
         isRunning={test.isRunning}
         outcome={test.outcome}
-        enabledCount={categories.enabledCount}
+        categories={test.categories}
+        enabledCount={test.enabledCount}
+        toggleCategory={test.toggleCategory}
         feedbackCounts={test.feedbackCounts}
         runDetection={test.runDetection}
         clearFeedback={test.clearFeedback}
@@ -77,15 +81,17 @@
         minConfidence={settings.minConfidence}
         debug={settings.debug}
         clipboardInterceptEnabled={settings.clipboardInterceptEnabled}
-        nerModel={settings.nerModel}
+        revealOriginalsEnabled={settings.revealOriginalsEnabled}
+        sendAfterReview={settings.sendAfterReview}
         nerModelChoice={settings.nerModelChoice}
         nerModelChoices={settings.nerModelChoices}
         sensitivityMode={categories.sensitivityMode}
         feedbackCounts={test.feedbackCounts}
-        mappingCount={vault.mappingCount}
         setMinConfidence={settings.setMinConfidence}
         setDebug={settings.setDebug}
         setClipboardInterceptEnabled={settings.setClipboardInterceptEnabled}
+        setRevealOriginalsEnabled={settings.setRevealOriginalsEnabled}
+        setSendAfterReview={settings.setSendAfterReview}
         setNerModelChoice={settings.setNerModelChoice}
         openOptions={settings.openOptions}
         openIssueReport={settings.openIssueReport}

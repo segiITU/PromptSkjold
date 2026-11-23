@@ -2,17 +2,10 @@ import { GROUP_DEFAULT_ON, GROUP_NAMES, groupForEntity, filterByGroup, defaultGr
 import { DEFAULT_SETTINGS, placeholder } from '../../src/shared/constants';
 import { detectionOptionsFromSettings } from '../../src/shared/detection-config';
 import { ENTITY_TYPES, type PiiSpan } from '../../src/shared/message-types';
-import { generateSyntheticValue, supportsSynthetic } from '../../src/shared/synthetic-pool';
 import { categoryOf } from '../../src/shared/design/categories';
 import { da } from '../../src/shared/i18n/da';
 import { en } from '../../src/shared/i18n/en';
 import { FLAG_GROUPS } from '../../src/onboarding/content';
-
-const passesMod11 = (value: string): boolean => {
-  const digits = value.replace(/\s/g, '').split('').map(Number);
-  const weights = [2, 7, 6, 5, 4, 3, 2, 1];
-  return digits.length === 8 && digits[0] !== 0 && digits.reduce((sum, d, i) => sum + d * weights[i], 0) % 11 === 0;
-};
 
 describe('CVR numbers', () => {
   test('are an entity type of their own, with placeholder [CVR_1]', () => {
@@ -34,14 +27,6 @@ describe('CVR numbers', () => {
     expect(detectionOptionsFromSettings(DEFAULT_SETTINGS).cvr_enabled).toBe(false);
     const on = { ...DEFAULT_SETTINGS, groupsEnabled: { ...DEFAULT_SETTINGS.groupsEnabled, Company: true } };
     expect(detectionOptionsFromSettings(on).cvr_enabled).toBe(true);
-  });
-
-  test('made-up values pass the mod-11 check and differ per company', () => {
-    expect(supportsSynthetic('CVR')).toBe(true);
-    const values = [0, 1, 2, 3, 50, 999].map((i) => generateSyntheticValue('CVR', i, { locale: 'da' })!);
-    for (const value of values) expect(passesMod11(value)).toBe(true);
-    expect(new Set(values).size).toBe(values.length);
-    expect(passesMod11(generateSyntheticValue('CVR', 0, { locale: 'en' })!)).toBe(true);
   });
 
   test('have a label, an icon and a switch label in Danish and English', () => {

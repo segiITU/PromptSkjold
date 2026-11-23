@@ -1,27 +1,36 @@
 <script lang="ts">
 	import type { Readable, Writable } from 'svelte/store';
-	import type { FeedbackCounts, TestOutcome } from '../popup-model.svelte';
+	import type { DetectionCategory, FeedbackCounts, ProtectionModel, TestOutcome } from '../popup-model.svelte';
+	import type { GroupName } from '../../shared/message-types';
 	import type { MessageKey } from '../../shared/i18n/da';
 	import { tr, trn } from '../../shared/i18n/store';
 	import { categoryOf } from '../../shared/design/categories';
 	import EntityIcon from '../../shared/design/EntityIcon.svelte';
 	import FeedbackCard from './FeedbackCard.svelte';
+	import CategoryChipsCard from './CategoryChipsCard.svelte';
+	import StatusDetails from './StatusDetails.svelte';
 	import CardHeading from './CardHeading.svelte';
 	import { segmentText } from '../test-highlight';
 
 	let {
+		protection,
 		testInput,
 		isRunning,
 		outcome,
+		categories,
 		enabledCount,
+		toggleCategory,
 		feedbackCounts,
 		runDetection,
 		clearFeedback,
 	}: {
+		protection: ProtectionModel;
 		testInput: Writable<string>;
 		isRunning: Writable<boolean>;
 		outcome: Writable<TestOutcome>;
+		categories: Writable<DetectionCategory[]>;
 		enabledCount: Readable<number>;
+		toggleCategory: (categoryId: GroupName) => void;
 		feedbackCounts: Writable<FeedbackCounts>;
 		runDetection: () => Promise<void>;
 		clearFeedback: () => Promise<void>;
@@ -53,6 +62,9 @@
 			</div>
 		</div>
 	</article>
+
+	<!-- What this test looks for. Separate from the protection settings, and all on each time the popup opens. -->
+	<CategoryChipsCard {categories} {enabledCount} {toggleCategory} />
 
 	<div class="out" aria-live="polite">
 		{#if $outcome.state === 'idle'}
@@ -105,6 +117,7 @@
 		{/if}
 	</div>
 
+	<StatusDetails enabled={protection.enabled} nerStatus={protection.nerStatus} wasmStatus={protection.wasmStatus} />
 	<FeedbackCard {feedbackCounts} {clearFeedback} />
 </div>
 

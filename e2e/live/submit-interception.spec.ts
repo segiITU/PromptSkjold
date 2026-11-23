@@ -2,6 +2,7 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { clickExtensionShadowControl } from './closed-shadow-control';
 import { ExtensionHarness } from './harness';
+import { clickOverlayElement } from './overlay-click';
 
 /**
  * Real-Chromium check that typed prompts are held before transmission.
@@ -116,14 +117,20 @@ test('a clean prompt is sent exactly once', async () => {
   expect(sent[0]).toContain('poem about the sea');
 });
 
-test('anonymize replaces the PII before the message leaves the page', async () => {
+test('"Erstat og indsæt" replaces the PII and leaves sending to the user', async () => {
   const page = harness.page;
   const prompt = 'Email peter.hansen@hansen-tomrer.dk and mention CPR 010190-1234';
   await page.fill('#prompt-textarea', prompt);
   await page.press('#prompt-textarea', 'Enter');
   await expect(page.locator('#pg-review-overlay-host')).toHaveCount(1, { timeout: 10_000 });
   await clickExtensionShadowControl(page, '#pg-review-overlay-host', { id: 'pg-confirm-btn' });
+  await expect.poll(() => page.inputValue('#prompt-textarea')).not.toContain('010190-1234');
+  await page.waitForTimeout(500);
+  expect(sent).toEqual([]);
+  // The user's own send of the replaced text goes out without a second review.
+  await page.press('#prompt-textarea', 'Enter');
   await expect.poll(() => sent.length, { timeout: 10_000 }).toBe(1);
+  await expect(page.locator('#pg-review-overlay-host')).toHaveCount(0);
   expect(sent[0]).not.toContain('peter.hansen@hansen-tomrer.dk');
   expect(sent[0]).not.toContain('010190-1234');
   expect(sent[0]).toMatch(/\[EMAIL_1\]|@/);
@@ -188,4 +195,40 @@ test('offscreen failure holds the original instead of reporting a clean scan', a
   await page.waitForTimeout(400);
   expect(sent).toEqual([]);
   expect(await page.inputValue('#prompt-textarea')).toBe('secret@example.com');
+});
+
+test('a page loaded while PromptSkjold was off is protected once it is switched on, without a reload', async () => {
+  const page = harness.page;
+  await harness.configure({ enabled: false });
+  try {
+    await page.reload();
+    await page.waitForSelector('#prompt-textarea');
+    await page.waitForTimeout(1000);
+    await harness.configure({ enabled: true });
+    await page.waitForTimeout(1500);
+    await page.fill('#prompt-textarea', 'Mette Hansen, CPR 010190-1234, mette.hansen@mail.dk');
+    await page.press('#prompt-textarea', 'Enter');
+    await expect(page.locator('#pg-review-overlay-host')).toHaveCount(1, { timeout: 10_000 });
+    await page.waitForTimeout(500);
+    expect(sent).toEqual([]);
+  } finally {
+    await harness.configure({ enabled: true });
+  }
+});
+
+test('an approval covers one send: the same text typed again is reviewed again', async () => {
+  const page = harness.page;
+  const prompt = 'Mail peter.hansen@hansen-tomrer.dk eller ring +45 20 12 34 56';
+  await page.fill('#prompt-textarea', prompt);
+  await page.press('#prompt-textarea', 'Enter');
+  await expect(page.locator('#pg-review-overlay-host')).toHaveCount(1, { timeout: 10_000 });
+  await clickOverlayElement(page, 'pk-btn-outline');
+  await expect(page.locator('#pg-review-overlay-host')).toHaveCount(0);
+  await page.press('#prompt-textarea', 'Enter');
+  await expect.poll(() => sent.length, { timeout: 10_000 }).toBe(1);
+  await page.waitForTimeout(1200);
+  await page.fill('#prompt-textarea', prompt);
+  await page.press('#prompt-textarea', 'Enter');
+  await expect(page.locator('#pg-review-overlay-host')).toHaveCount(1, { timeout: 10_000 });
+  expect(sent).toHaveLength(1);
 });

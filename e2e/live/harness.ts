@@ -59,6 +59,9 @@ export class ExtensionHarness {
         await context.waitForEvent('page', { timeout: 3000 }).catch(() => undefined);
       }
       await Promise.all(context.pages().filter(isGuide).map((p) => p.close().catch(() => undefined)));
+      // As if the user had ticked the terms in the guide, so the popup does not ask for it in every test.
+      await serviceWorker.evaluate(() =>
+        chrome.storage.local.set({ pg_onboarding: { done: true, at: Date.now(), termsAcceptedAt: Date.now() } }));
       const pages = context.pages();
       const page = pages[0] ?? (await context.newPage());
       const traceStarted = options.recordTrace !== false;

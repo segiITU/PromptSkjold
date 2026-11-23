@@ -6,10 +6,16 @@ export type LocalFileKind = 'text' | 'docx' | 'xlsx' | 'pptx';
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/bmp', 'image/gif']);
 /** Pictures dragged in from some apps arrive with no type at all, so the extension counts too. */
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif']);
-/** Plain-text formats: read as text, replaced in place, written back in the same format. */
+/**
+ * Plain-text formats: read as text, replaced in place, written back in the same format. Configuration files, scripts
+ * and source code are included: that is where passwords, keys and connection strings tend to sit.
+ */
 const TEXT_EXTENSIONS = new Set([
   'txt', 'csv', 'tsv', 'md', 'markdown', 'log', 'json', 'xml', 'html', 'htm',
   'yaml', 'yml', 'ini', 'eml', 'vcf', 'ics',
+  'env', 'conf', 'cfg', 'config', 'toml', 'properties', 'sql', 'tex',
+  'py', 'js', 'mjs', 'cjs', 'ts', 'jsx', 'tsx', 'java', 'kt', 'cs', 'go', 'rb', 'php', 'rs', 'swift', 'c', 'h',
+  'cpp', 'hpp', 'r', 'scala', 'sh', 'bash', 'zsh', 'ps1', 'bat', 'cmd',
 ]);
 const TEXT_TYPES = new Set([
   'text/plain', 'text/csv', 'text/markdown', 'text/html', 'text/xml', 'text/calendar', 'text/vcard',
@@ -43,7 +49,7 @@ function declaredKind(file: { name: string; type: string }): FileKind | null {
   if (file.type === DOCX_TYPE || extension(file.name) === 'docx') return 'docx';
   if (file.type === XLSX_TYPE || extension(file.name) === 'xlsx') return 'xlsx';
   if (file.type === PPTX_TYPE || extension(file.name) === 'pptx') return 'pptx';
-  if (TEXT_EXTENSIONS.has(extension(file.name)) || TEXT_TYPES.has(file.type)) {
+  if (TEXT_EXTENSIONS.has(extension(file.name)) || TEXT_TYPES.has(file.type) || file.type.startsWith('text/')) {
     return 'text';
   }
   return null;

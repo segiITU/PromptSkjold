@@ -35,7 +35,7 @@ test.beforeAll(async () => {
     buildDir: path.resolve('dist'), headless: true, viewport: { width: 1200, height: 800 },
     locale: 'en-US', timezoneId: 'Europe/Copenhagen', deepDiagnostics: false, recordTrace: false,
   });
-  await harness.configure({ enabled: true, nerProvider: 'off', identityVaultEnabled: true, clipboardInterceptEnabled: true });
+  await harness.configure({ enabled: true, nerProvider: 'off', identityVaultEnabled: true, clipboardInterceptEnabled: true, revealOriginalsEnabled: true });
   const vault = emptyVaultData();
   upsertEntity(vault, { start: 0, end: ORIGINAL.length, text: ORIGINAL, entity_type: 'PERSON', score: 1, source: 'manual' });
   await harness.serviceWorker.evaluate(async value => {

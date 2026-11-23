@@ -48,10 +48,10 @@ for (const identityVaultEnabled of [true, false]) {
       await harness.configure({
         enabled: true,
         nerProvider: 'off',
+        revealOriginalsEnabled: true,
         imageCheckEnabled: true,
         identityVaultEnabled,
         clipboardInterceptEnabled: true,
-        defaultReplacementMode: 'placeholder',
       });
     });
 

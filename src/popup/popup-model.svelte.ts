@@ -15,7 +15,6 @@ import type {
   NerStatusResponse,
   PiiResultResponse,
   PiiSpan,
-  ReplacementModeSetting,
   Settings,
   SettingsUpdatedMessage,
   SystemCompatibilityStatus,
@@ -88,15 +87,17 @@ export type CategoriesModel = {
 };
 export type VaultModel = {
   memoryEnabled: Writable<boolean>;
-  consistentReplacementMode: Writable<boolean>;
   mappingCount: Writable<number>;
   clearMappings: () => Promise<void>;
   openVaultOptions: () => void;
   setMemoryEnabled: (enabled: boolean) => Promise<void>;
-  setReplacementMode: (mode: ReplacementModeSetting) => Promise<void>;
 };
 export type TestModel = {
   testInput: Writable<string>;
+  /** What the test looks for: its own choice, all on by default, separate from the protection settings. */
+  categories: Writable<DetectionCategory[]>;
+  enabledCount: Readable<number>;
+  toggleCategory: (categoryId: GroupName) => void;
   isRunning: Writable<boolean>;
   outcome: Writable<TestOutcome>;
   runCount: Writable<number>;
@@ -108,6 +109,8 @@ export type SettingsModel = {
   minConfidence: Writable<number>;
   debug: Writable<boolean>;
   clipboardInterceptEnabled: Writable<boolean>;
+  revealOriginalsEnabled: Writable<boolean>;
+  sendAfterReview: Writable<boolean>;
   nerModel: Writable<NerModelKey>;
   nerModelChoice: Writable<string>;
   nerModelChoices: readonly NerModelChoice[];
@@ -121,6 +124,8 @@ export type SettingsModel = {
   setMinConfidence: (value: number) => Promise<void>;
   setDebug: (enabled: boolean) => Promise<void>;
   setClipboardInterceptEnabled: (enabled: boolean) => Promise<void>;
+  setRevealOriginalsEnabled: (enabled: boolean) => Promise<void>;
+  setSendAfterReview: (enabled: boolean) => Promise<void>;
   setNerModelChoice: (value: string) => Promise<void>;
 };
 export type AppModels = {
@@ -199,10 +204,21 @@ export function createAppModels(): AppModels {
   const sensitivityMode = writable<Settings['sensitivityMode']>('global');
 
   const memoryEnabled = writable(true);
-  const consistentReplacementMode = writable(true);
   const mappingCount = writable(0);
 
   const testInput = writable(t('test.sample'));
+  const testCategories = writable<DetectionCategory[]>(
+    GROUP_NAMES.map((group) => ({
+      id: group,
+      label: t(`group.${group}` as MessageKey),
+      description: t(`group.desc.${group}` as MessageKey),
+      enabled: true,
+      defaultEnabled: true,
+    })),
+  );
+  const testEnabledCount = derived(testCategories, ($categories) => $categories.filter((category) => category.enabled).length);
+  const testGroups = (): Record<GroupName, boolean> =>
+    Object.fromEntries(get(testCategories).map((category) => [category.id, category.enabled])) as Record<GroupName, boolean>;
   const isRunning = writable(false);
   const outcome = writable<TestOutcome>({ state: 'idle' });
   const runCount = writable(0);
@@ -211,6 +227,8 @@ export function createAppModels(): AppModels {
   const minConfidence = writable(0.5);
   const debug = writable(false);
   const clipboardInterceptEnabled = writable(true);
+  const revealOriginalsEnabled = writable(false);
+  const sendAfterReview = writable(false);
   const nerModel = writable<NerModelKey>('bardsai-mini');
   const nerModelChoice = writable<string>(nerModelChoiceValue('bardsai-mini', undefined));
 
@@ -221,10 +239,11 @@ export function createAppModels(): AppModels {
     categories.set(categoriesFromSettings(settings));
     sensitivityMode.set(settings.sensitivityMode);
     memoryEnabled.set(settings.identityVaultEnabled);
-    consistentReplacementMode.set(settings.defaultReplacementMode === 'placeholder');
     minConfidence.set(settings.minConfidence);
     debug.set(settings.debug);
     clipboardInterceptEnabled.set(settings.clipboardInterceptEnabled);
+    revealOriginalsEnabled.set(settings.revealOriginalsEnabled);
+    sendAfterReview.set(settings.sendAfterReview);
     const normalizedModel = runtimeNerModelKey(settings.nerModel);
     nerModel.set(normalizedModel);
     nerModelChoice.set(nerModelChoiceValue(normalizedModel, settings.nerWebGpuDtype));
@@ -422,12 +441,17 @@ export function createAppModels(): AppModels {
     try {
       const settings = await loadSettings();
       applySettings(settings);
+      const groups = testGroups();
       const request: DetectPiiRequest = {
         type: 'DETECT_PII',
         payload: {
           text,
           requestId: `popup_${Date.now()}`,
-          config: { ...currentDetectionConfig(settings, nerModel), min_confidence: minResolvedThreshold(settings) },
+          config: {
+            ...currentDetectionConfig(settings, nerModel),
+            min_confidence: minResolvedThreshold(settings),
+            cvr_enabled: groups.Company === true,
+          },
         },
       };
       const response: PiiResultResponse = await chrome.runtime.sendMessage(request);
@@ -435,7 +459,7 @@ export function createAppModels(): AppModels {
         outcome.set({ state: 'error', message: t('test.invalid') });
         return;
       }
-      let spans = filterByGroup(response.payload.spans, settings.groupsEnabled);
+      let spans = filterByGroup(response.payload.spans, groups);
       spans = applyAllowlistToText(text, spans, settings.allowlist);
       spans = spans.filter((span) => span.score >= resolveThreshold(settings, span.entity_type));
       const ner = await fetchNerStatus(currentDetectionConfig(settings, nerModel));
@@ -484,15 +508,17 @@ export function createAppModels(): AppModels {
     },
     vault: {
       memoryEnabled,
-      consistentReplacementMode,
       mappingCount,
       clearMappings: async () => { await clearEntityMaps(); await refreshStats(); },
       openVaultOptions: () => chrome.tabs.create({ url: `${chrome.runtime.getURL('options/options.html')}#vault-section` }),
       setMemoryEnabled: (value) => saveAndBroadcast({ identityVaultEnabled: value }),
-      setReplacementMode: (mode) => saveAndBroadcast({ defaultReplacementMode: mode }),
     },
     test: {
       testInput,
+      categories: testCategories,
+      enabledCount: testEnabledCount,
+      toggleCategory: (categoryId) =>
+        testCategories.update((list) => list.map((category) => (category.id === categoryId ? { ...category, enabled: !category.enabled } : category))),
       isRunning,
       outcome,
       runCount,
@@ -504,6 +530,8 @@ export function createAppModels(): AppModels {
       minConfidence,
       debug,
       clipboardInterceptEnabled,
+      revealOriginalsEnabled,
+      sendAfterReview,
       nerModel,
       nerModelChoice,
       nerModelChoices: nerModelChoices(),
@@ -517,6 +545,8 @@ export function createAppModels(): AppModels {
       setMinConfidence: (value) => saveAndBroadcast({ minConfidence: value }),
       setDebug: async (value) => { await saveSettings({ debug: value }); debug.set(value); },
       setClipboardInterceptEnabled: (value) => saveAndBroadcast({ clipboardInterceptEnabled: value }),
+      setRevealOriginalsEnabled: (value) => saveAndBroadcast({ revealOriginalsEnabled: value }),
+      setSendAfterReview: (value) => saveAndBroadcast({ sendAfterReview: value }),
       setNerModelChoice: async (value) => {
         const parsed = parseNerModelChoice(value);
         const patch: Partial<Settings> = { nerModel: runtimeNerModelKey(parsed.nerModel) };
@@ -560,9 +590,10 @@ export function createAppModels(): AppModels {
 }
 
 function formatNerStatusLine(statusValue: NerStatus): string {
-  const model = statusValue.modelLabel ? `${statusValue.modelLabel}: ` : '';
+  const model = statusValue.modelLabel ? `${statusValue.modelLabel.replace('Danish/English', t('common.daEn'))}: ` : '';
   const label = t(`nerline.${statusValue.state}` as MessageKey);
-  return statusValue.message ? `${model}${label}: ${statusValue.message}` : `${model}${label}`;
+  // A ready model's message only repeats that it is ready (and in English); other states keep theirs as the reason.
+  return statusValue.message && statusValue.state !== 'ready' ? `${model}${label}: ${statusValue.message}` : `${model}${label}`;
 }
 function shortModelLabel(label: string): string {
   if (label.startsWith('AI4Privacy')) return 'AI4Privacy';

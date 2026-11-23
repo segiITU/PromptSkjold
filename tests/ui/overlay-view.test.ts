@@ -35,12 +35,12 @@ describe('buildOverlayView: one person, one stand-in in the preview', () => {
     });
   });
 
-  it('asks the resolver for the full name and shows the matching part of a made-up name', () => {
-    const made: Record<string, string> = { 'Sebastian Gilson': 'Mads Askelvig', 'Anna Berg': 'Emma Elmtoft', 'Anna Holm': 'Jonas Frostmark', Anna: 'Sofie Bolmstrup' };
+  it("asks the resolver for the full name, so a bare name shows the full name's placeholder", () => {
+    const made: Record<string, string> = { 'Sebastian Gilson': '[PERSON_1]', 'Anna Berg': '[PERSON_2]', 'Anna Holm': '[PERSON_3]', Anna: '[PERSON_4]' };
     const view = buildOverlayView({ text: t, states: spans.map((x) => state(x)), manuals: [], resolver: (x) => made[x.text] ?? '?', fresh: new Set(), label });
     expect(view.tokens).toEqual({
-      0: 'Mads Askelvig', 1: 'Mads', 2: 'Askelvig',
-      3: 'Emma Elmtoft', 4: 'Jonas Frostmark', 5: 'Emma Elmtoft', 6: 'Sofie Bolmstrup',
+      0: '[PERSON_1]', 1: '[PERSON_1]', 2: '[PERSON_1]',
+      3: '[PERSON_2]', 4: '[PERSON_3]', 5: '[PERSON_2]', 6: '[PERSON_4]',
     });
   });
 });

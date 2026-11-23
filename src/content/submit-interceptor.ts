@@ -18,6 +18,8 @@ import { editableHostOf, isPlausibleComposerTarget } from './paste-interceptor';
 const SEND_BUTTON_WAIT_MS = 1000;
 /** How long replaced text is given to reach the page's own state before the site's send is triggered. */
 const INSERT_SETTLE_MS = 150;
+/** How long the events of one approved send (key, click, form submit) may follow each other. */
+const APPROVED_SEND_WINDOW_MS = 1000;
 /** After a scan failure, a second attempt inside this window is sent unscanned. */
 const FAILED_SCAN_RETRY_WINDOW_MS = 15000;
 
@@ -107,6 +109,8 @@ export class SubmitInterceptor {
   private callbacks: SubmitInterceptorCallbacks;
   private waitForReady: () => Promise<void>;
   private enabled = true;
+  /** Send right after the review (Indstillinger). Off: the reviewed text is left in the message box for the user to send. */
+  private sendAfterReview = false;
   private busy = false;
   private lastFailedScanAt = 0;
   private failedSnapshot: { composer: HTMLElement; text: string; url: string } | null = null;
@@ -125,6 +129,12 @@ export class SubmitInterceptor {
    * Only consulted while the adapter still finds nothing.
    */
   private fallbackComposer: HTMLElement | null = null;
+  /**
+   * The text the user approved with "Erstat og indsæt", put in the message box but not sent. Their next send of
+   * exactly this text, in the same box and conversation, goes through without a second review. Any edit means a
+   * fresh review.
+   */
+  private approved: { composer: HTMLElement; text: string; url: string; sentAt?: number } | null = null;
 
   constructor(
     adapter: SiteAdapter,
@@ -153,6 +163,10 @@ export class SubmitInterceptor {
     this.enabled = enabled;
   }
 
+  setSendAfterReview(enabled: boolean): void {
+    this.sendAfterReview = enabled;
+  }
+
   cancelActiveDetection(): void {
     if (!this.activeRequestId) return;
     const requestId = this.activeRequestId;
@@ -173,15 +187,39 @@ export class SubmitInterceptor {
     void this.triggerSend();
   }
 
-  /** Review finished with replacements: swap the composer text, then send. */
+  /**
+   * Review finished with "Indsæt uændret". Unless the user chose to send right after the review, the message
+   * stays in the box and their next send of it goes through without another review.
+   */
+  keepOriginal(): void {
+    const composer = this.composer;
+    if (!this.ensureSnapshot() || !composer) return;
+    if (this.sendAfterReview) {
+      void this.triggerSend();
+      return;
+    }
+    this.approved = { composer, text: this.composerText, url: this.composerUrl };
+    this.finish();
+  }
+
+  /**
+   * Review finished with replacements: swap the composer text. Unless the user chose to send right after the
+   * review, nothing is sent; they read the replaced message and press send themselves.
+   */
   submitReplaced(text: string): void {
     const composer = this.composer;
     if (!this.ensureSnapshot() || !composer) return;
-    const version = this.operationVersion;
     selectAllInComposer(composer);
     this.adapter.insertText(composer, text);
-    this.composerText = text;
-    void this.sendAfterPageSettles(version);
+    if (this.sendAfterReview) {
+      this.composerText = text;
+      void this.sendAfterPageSettles(this.operationVersion);
+      return;
+    }
+    const approved = { composer, text, url: this.composerUrl };
+    this.approved = approved;
+    this.finish();
+    void this.adoptSettledText(approved);
   }
 
   /**
@@ -197,6 +235,18 @@ export class SubmitInterceptor {
     if (version !== this.operationVersion) return;
     if (!this.ensureSnapshot()) return;
     await this.triggerSend();
+  }
+
+  /**
+   * A rich editor may rewrite inserted text a moment later (line breaks, spacing). Approve what it settled on
+   * when that is the same text up to whitespace, so the user's send is not reviewed a second time.
+   */
+  private async adoptSettledText(approved: { composer: HTMLElement; text: string; url: string }): Promise<void> {
+    await delay(INSERT_SETTLE_MS);
+    if (this.approved !== approved || !approved.composer.isConnected) return;
+    const settled = readComposerText(approved.composer);
+    const squash = (value: string) => value.replace(/\s+/g, ' ').trim();
+    if (settled !== approved.text && squash(settled) === squash(approved.text)) approved.text = settled;
   }
 
   /** Review dismissed: leave the composer as is and do not send. */
@@ -300,6 +350,20 @@ export class SubmitInterceptor {
     const text = readComposerText(composer);
     // Nothing to review: let the site handle it (e.g. empty Enter).
     if (text.trim().length === 0) return;
+
+    // The user's own send of the text they approved in the review goes through: the Enter, the click and the form
+    // submit that make up that one send. The approval is then used up, and lapses as soon as the message box holds
+    // anything else, so the same text typed again later is reviewed again.
+    const approved = this.approved;
+    if (approved && !this.busy) {
+      const now = Date.now();
+      const sameSend = approved.sentAt === undefined || now - approved.sentAt < APPROVED_SEND_WINDOW_MS;
+      if (sameSend && approved.composer === composer && approved.text === text && approved.url === window.location.href) {
+        approved.sentAt ??= now;
+        return;
+      }
+      this.approved = null;
+    }
 
     event.preventDefault();
     event.stopImmediatePropagation();

@@ -8,7 +8,6 @@ import type {
   EntityType,
   GroupName,
   LocalAiUnloadTimeoutMs,
-  ReplacementModeSetting,
   Settings,
   NerStatusResponse,
   ReRunSystemCheckResponse,
@@ -70,7 +69,6 @@ export type OptionsModel = {
   clearBlocklistError: () => void;
 
   setVaultEnabled: (enabled: boolean) => Promise<void>;
-  setDefaultReplacementMode: (mode: ReplacementModeSetting) => Promise<void>;
   updateVaultRecord: (id: string, patch: Parameters<typeof updateRecord>[2]) => Promise<void>;
   deleteVaultRecord: (id: string) => Promise<void>;
   exportVault: () => void;
@@ -80,7 +78,8 @@ export type OptionsModel = {
   setCancelDetectionBehavior: (value: CancelDetectionBehavior) => Promise<void>;
   setProtectionMode: (value: ProtectionMode) => Promise<void>;
   setSkipCodeBlocks: (value: boolean) => Promise<void>;
-  setSyntheticLocale: (value: Settings['syntheticLocale']) => Promise<void>;
+  /** The on/off switches shared with the popup's Indstillinger. */
+  setFlag: (key: 'enabled' | 'sendAfterReview' | 'revealOriginalsEnabled' | 'clipboardInterceptEnabled', value: boolean) => Promise<void>;
   /** Download and verify the OCR pack, then switch image reading on. Reports progress 0..1. */
   setImageCheckEnabled: (value: boolean) => Promise<void>;
   setOfficeCheckEnabled: (value: boolean) => Promise<void>;
@@ -337,7 +336,6 @@ export function createOptionsModel(): OptionsModel {
     clearBlocklistError: () => blocklistError.set(null),
 
     setVaultEnabled: (enabled) => saveAndBroadcast({ identityVaultEnabled: enabled }),
-    setDefaultReplacementMode: (mode) => saveAndBroadcast({ defaultReplacementMode: mode }),
     updateVaultRecord: async (id, patch) => {
       await mutateVault({ kind: 'update', id, patch });
     },
@@ -374,7 +372,7 @@ export function createOptionsModel(): OptionsModel {
     setCancelDetectionBehavior: (value) => saveAndBroadcast({ cancelDetectionBehavior: value }),
     setProtectionMode: (value) => saveAndBroadcast({ protectionMode: value }),
     setSkipCodeBlocks: (value) => saveAndBroadcast({ skipCodeBlocks: value }),
-    setSyntheticLocale: (value) => saveAndBroadcast({ syntheticLocale: value }),
+    setFlag: (key, value) => saveAndBroadcast({ [key]: value }),
     setImageCheckEnabled: (value) => saveAndBroadcast({ imageCheckEnabled: value }),
     setOfficeCheckEnabled: (value) => saveAndBroadcast({ officeCheckEnabled: value }),
 

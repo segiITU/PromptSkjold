@@ -31,6 +31,16 @@
   const cat = $derived(categoryOf(state.entityType));
   const pct = $derived(Math.round(state.span.score * 100));
   const typeLabel = (t: EntityType) => $tr(`entity.${t}` as MessageKey);
+
+  /** Bring the finding's mark in the text into view and put the focus on it (useful in a long text). */
+  function showInText(event: MouseEvent) {
+    const root = (event.currentTarget as HTMLElement).getRootNode() as Document | ShadowRoot;
+    const mark = root.querySelector<HTMLElement>(`#pg-original [data-pg-span-index="${index}"]`);
+    if (!mark) return;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    mark.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+    mark.focus({ preventScroll: true });
+  }
 </script>
 
 <li class={['pk-fi', !state.enabled && 'off']} data-cat={cat} id={`pk-fi-${index}`}>
@@ -52,7 +62,7 @@
     {/if}
   </div>
 
-  <div class="pk-fi-val" title={state.span.text}>{truncate(state.span.text, 42)}</div>
+  <button type="button" class="pk-fi-val" title={$tr('fi.show')} onclick={showInText}>{truncate(state.span.text, 42)}</button>
 
   {#if state.whitelisted}
     <div class="pk-fi-ph">{$tr('fi.allowNote')}</div>

@@ -43,7 +43,7 @@ The extension processes data on your device for the following purposes:
 - **Local detection** of personal data in text you paste or enter on supported sites (the built-in
   sites in §7 and any sites you add yourself, see §7a).
 - **Review and marking** of detected items so you can decide what to keep, replace, or ignore.
-- **Replacement** of selected items with placeholders or synthetic substitutes.
+- **Replacement** of selected items with placeholders such as `[PERSON_1]`.
 - **Restoration** of original values in responses, where you have chosen to do so.
 - **Storing your settings** and the **placeholder/value mappings** needed to perform the
   replacement and restoration you requested.

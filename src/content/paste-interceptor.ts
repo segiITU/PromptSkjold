@@ -113,6 +113,8 @@ export class PasteInterceptor {
   private waitForReady: () => Promise<void>;
   private version = 0;
   private reviewUrl = window.location.href;
+  /** Set while a drag that started inside a message box is under way: moving text within it is not new text. */
+  private dragFromComposer = false;
 
   constructor(
     adapter: SiteAdapter,
@@ -129,11 +131,18 @@ export class PasteInterceptor {
     // Capture on window so a page-level document listener cannot insert the
     // clipboard contents before the asynchronous review flow holds the paste.
     window.addEventListener('paste', this.handlePaste, true);
+    // Text dropped into the message box is new text too, and is reviewed like a paste.
+    window.addEventListener('dragstart', this.handleDragStart, true);
+    window.addEventListener('dragend', this.handleDragEnd, true);
+    window.addEventListener('drop', this.handleDrop, true);
   }
 
   /** Stop listening for paste events. */
   stop(): void {
     window.removeEventListener('paste', this.handlePaste, true);
+    window.removeEventListener('dragstart', this.handleDragStart, true);
+    window.removeEventListener('dragend', this.handleDragEnd, true);
+    window.removeEventListener('drop', this.handleDrop, true);
     this.version++;
     this.activeRequestId = null;
     this.activePasteText = null;
@@ -176,8 +185,48 @@ export class PasteInterceptor {
 
   private handlePaste = (event: ClipboardEvent): void => {
     if (!this.enabled) return;
+    this.holdIncomingText(event, composedTarget(event), event.clipboardData?.getData('text/plain'));
+  };
 
+  private handleDragStart = (event: DragEvent): void => {
     const target = composedTarget(event);
+    const adapterInput = this.adapter.getInputElement();
+    this.dragFromComposer = !!target && (
+      (!!adapterInput && (adapterInput === target || adapterInput.contains(target as Node))) || isPlausibleComposerTarget(target)
+    );
+  };
+
+  private handleDragEnd = (): void => {
+    this.dragFromComposer = false;
+  };
+
+  /**
+   * Text dragged in from elsewhere on the page or from another program. Files are left to the attachment check, and
+   * text moved within the message box itself is left alone. The drop point becomes the caret the reviewed text is
+   * inserted at.
+   */
+  private handleDrop = (event: DragEvent): void => {
+    if (!this.enabled) return;
+    const moving = this.dragFromComposer;
+    this.dragFromComposer = false;
+    if (moving) return;
+    const transfer = event.dataTransfer;
+    if (!transfer || transfer.files.length > 0 || Array.from(transfer.types).includes('Files')) return;
+    const target = composedTarget(event);
+    const host = editableHostOf(target);
+    if (host && !isTextFormControl(host)) {
+      const caret = document.caretRangeFromPoint?.(event.clientX, event.clientY);
+      if (caret && host.contains(caret.startContainer)) {
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(caret);
+      }
+    }
+    this.holdIncomingText(event, target, transfer.getData('text/plain'));
+  };
+
+  /** Hold text arriving in a message box (a paste or a drop) for review; anything else is left to the page. */
+  private holdIncomingText(event: Event, target: EventTarget | null, text: string | undefined): void {
     const adapterInput = this.adapter.getInputElement();
 
     // A successful lookup is evidence about the adapter regardless of where
@@ -207,7 +256,6 @@ export class PasteInterceptor {
       return;
     }
 
-    const text = event.clipboardData?.getData('text/plain');
     if (!text || text.length < MIN_PASTE_LENGTH) return;
 
     const version = ++this.version;
@@ -255,7 +303,7 @@ export class PasteInterceptor {
     event.stopPropagation();
 
     void this.processPaste(text, version);
-  };
+  }
 
   private async processPaste(text: string, version: number): Promise<void> {
     try {
@@ -517,7 +565,7 @@ export function rangeAtTextOffsets(root: Node, start: number, end: number): Rang
  * shadow root, which reads as "the message box is missing" when it is merely
  * encapsulated. `composedPath()[0]` is the node the user actually typed into.
  */
-function composedTarget(event: ClipboardEvent): EventTarget | null {
+function composedTarget(event: Event): EventTarget | null {
   const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
   return path[0] ?? event.target;
 }

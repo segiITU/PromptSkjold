@@ -33,6 +33,18 @@ describe('placeholder data', () => {
   });
 });
 
+describe('e-mail addresses need an @', () => {
+  it('drops a bare domain the model took for an e-mail, keeps real and written-out addresses', () => {
+    const text = 'Jeg er AI-udvikler hos ermias.ai. Skriv til mette@mail.dk eller lars (at) firma.dk';
+    const spans = [
+      find(text, 'ermias.ai', 'EMAIL'),
+      find(text, 'mette@mail.dk', 'EMAIL', 'regex'),
+      find(text, 'lars (at) firma.dk', 'EMAIL'),
+    ];
+    expect(applySpanPostFilters(text, spans).map((s) => s.text)).toEqual(['mette@mail.dk', 'lars (at) firma.dk']);
+  });
+});
+
 describe('model-guessed bank accounts', () => {
   it('drops product, EAN and SKU guesses', () => {
     const text = 'Lampe LED-30 EAN 5701234567893 og SKU KB-0310 samt varenr 10442';

@@ -217,10 +217,10 @@ async function runChatGptDeepFlow(
   timings['spa-navigation'] = Math.round(performance.now() - navigationStarted);
   await harness.configure({
     enabled: true,
+    revealOriginalsEnabled: true,
     nerProvider: 'transformers',
     nerModel: 'bardsai',
     nerWebGpuDtype: 'q4f16',
-    defaultReplacementMode: 'placeholder',
     clipboardInterceptEnabled: true,
   });
   const transformerCase = transformerTestCase(runId);
@@ -282,8 +282,8 @@ export async function executeLiveProvider(
     );
     await harness.configure({
       enabled: true,
+      revealOriginalsEnabled: true,
       nerProvider: 'off',
-      defaultReplacementMode: 'placeholder',
       clipboardInterceptEnabled: true,
       debug: true,
     });

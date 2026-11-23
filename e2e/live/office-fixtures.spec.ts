@@ -46,7 +46,7 @@ const report: Record<string, unknown> = {};
 
 test.beforeAll(async () => {
   harness = await ExtensionHarness.launch({ buildDir: path.resolve('dist'), headless: true, viewport: { width: 1280, height: 800 }, locale: 'da-DK', timezoneId: 'Europe/Copenhagen', deepDiagnostics: false, recordTrace: false });
-  await harness.configure({ nerProvider: 'transformers', enabled: true, imageCheckEnabled: true, officeCheckEnabled: false, defaultReplacementMode: 'placeholder' });
+  await harness.configure({ nerProvider: 'transformers', enabled: true, imageCheckEnabled: true, officeCheckEnabled: false });
   await harness.serviceWorker.evaluate(async () => chrome.storage.local.set({ pk_ui_language: 'da' }));
   fs.mkdirSync(OUT, { recursive: true });
 });

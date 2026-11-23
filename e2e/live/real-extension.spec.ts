@@ -37,7 +37,7 @@ test.beforeAll(async () => {
     deepDiagnostics: false,
     recordTrace: false,
   });
-  await harness.configure({ nerProvider: 'transformers', enabled: true, defaultReplacementMode: 'placeholder' });
+  await harness.configure({ nerProvider: 'transformers', enabled: true });
   fs.mkdirSync(OUT, { recursive: true });
 });
 

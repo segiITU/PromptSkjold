@@ -35,12 +35,11 @@ import { ImageCheckDialog } from '../ui/image-check-dialog/image-check-dialog';
 import { AttachmentInterceptor, type ImageReviewArgs } from './attachment-interceptor';
 import { buildReplacedFile, readLocalText, requestPdfRedaction } from './file-review';
 import { buildPlainTextCopy } from '../files/text-file';
-import { joinNameAndBody, nameForDetection, neutralFileName, splitFileName } from '../files/file-name';
+import { joinNameAndBody, nameFindings, nameForDetection, neutralFileName, splitFileName } from '../files/file-name';
 import { fileKind, type LocalFileKind } from '../files/kinds';
 import type { Replacement } from '../shared/anonymizer';
 import type { DetectionCanceledResponse, PiiResultResponse } from '../shared/message-types';
 import type { OverlayOptions } from '../ui/overlay/overlay';
-import { resolveSyntheticLocale, type SyntheticLocale } from '../shared/language';
 import { CriticalLocalAiModal } from '../ui/critical-local-ai-modal/critical-local-ai-modal';
 import { PageStatusChip } from '../ui/page-status-chip/page-status-chip';
 import { chipReasonMessageForStatus, deriveChipReason } from '../shared/page-status-chip-reason';
@@ -74,19 +73,12 @@ import { findConflictingPattern } from '../shared/list-conflicts';
 import { findUserSiteHost, loadUserSiteHosts, markUserSiteVerified } from '../shared/user-sites';
 import {
   type IdentityVaultData,
-  type ReplacementMode,
   emptyVaultData,
   loadIdentityVault,
   findRecord,
-  activeReplacement,
-  inLocale,
   normalizeKey,
 } from '../shared/identity-vault';
 import { placeholder as makePlaceholder } from '../shared/constants';
-import {
-  generateSyntheticValue,
-  supportsSynthetic,
-} from '../shared/synthetic-pool';
 import type { PreviewResolverFactory } from '../ui/overlay/overlay';
 import {
   computeAdaptiveThresholds,
@@ -476,17 +468,7 @@ function noteEmitted(anonymizedText: string, origin: StandInOrigin): void {
     sessionPlaceholders.add(replacement);
     emitted.push(replacement);
   }
-  // Text reveals the identity in either form, so the other form of the same vault record counts as text too.
-  origins.note(origin === 'text' ? emitted.flatMap(vaultForms) : emitted, origin);
-}
-
-/** A token plus the other form of the vault record it belongs to, if any. */
-function vaultForms(token: string): string[] {
-  const record = settings?.identityVaultEnabled
-    ? identityVault.records.find((candidate) => candidate.placeholder === token || candidate.syntheticValue === token)
-    : undefined;
-  if (!record) return [token];
-  return [...new Set([token, record.placeholder, ...(record.syntheticValue ? [record.syntheticValue] : [])])];
+  origins.note(emitted, origin);
 }
 
 /** This page session's ledger as `token -> original` pairs. */
@@ -573,9 +555,7 @@ function scanPage(): void {
 /** Whether the identity vault can supply an original for `token`. */
 function vaultKnows(token: string): boolean {
   if (!settings?.identityVaultEnabled) return false;
-  return identityVault.records.some(
-    (record) => record.placeholder === token || record.syntheticValue === token,
-  );
+  return identityVault.records.some((record) => record.placeholder === token);
 }
 
 function sameTokens(a: readonly string[], b: readonly string[]): boolean {
@@ -641,6 +621,11 @@ function attachLooseBanners(composer: HTMLElement | null, transcript: string): v
   }
 }
 
+/** Take every reply banner off the page (the "Vis originaler" setting was turned off). */
+function detachAllBanners(): void {
+  for (const { banner } of attachedBanners.splice(0)) banner.detach();
+}
+
 function detachLooseBanners(): void {
   for (let i = attachedBanners.length - 1; i >= 0; i--) {
     const { banner, loose } = attachedBanners[i];
@@ -662,6 +647,8 @@ function detachLooseBanners(): void {
  * and `detachLooseBanners` may remove them later.
  */
 function attachBanner(element: HTMLElement, onMatchedTurn: boolean): boolean {
+  // "Vis originaler" on replies is opt-in (Indstillinger).
+  if (settings?.revealOriginalsEnabled !== true) return false;
   if (isInEditableRegion(element, adapter.getInputElement())) return false;
 
   const banner = attachDeAnonBanner(element, (text) => scope.resolve(text), {
@@ -778,34 +765,25 @@ function waitForDocumentBody(): Promise<void> {
 
 /**
  * Build a preview-only resolver that mirrors what `anonymizeWithVault`
- * would emit, without mutating the live vault. Records already in the
- * vault use their stored replacementMode; new identities follow the
- * current global default. The factory returns a fresh resolver with per-
- * pass dedup state, so each call to `buildPreview` starts clean.
+ * would emit, without mutating the live vault: a known identity keeps its
+ * placeholder, a new one gets the next free number. The factory returns a
+ * fresh resolver with per-pass dedup state, so each call to `buildPreview`
+ * starts clean.
  */
-function makePreviewResolverFactory(
-  vault: IdentityVaultData,
-  defaultMode: ReplacementMode,
-  locale: SyntheticLocale,
-): PreviewResolverFactory {
+function makePreviewResolverFactory(vault: IdentityVaultData): PreviewResolverFactory {
   return () => {
     const seen = new Map<string, string>();
     const pendingByType = new Map<string, number>();
     return (span) => {
       const existing = findRecord(vault, span.text, span.entity_type);
-      if (existing) return activeReplacement(inLocale(existing, locale), defaultMode);
+      if (existing) return existing.placeholder;
       const key = `${span.entity_type}|${normalizeKey(span.text)}`;
       const cached = seen.get(key);
       if (cached) return cached;
       const baseCounter = vault.counters[span.entity_type] ?? 0;
       const offset = pendingByType.get(span.entity_type) ?? 0;
       pendingByType.set(span.entity_type, offset + 1);
-      const idx = baseCounter + offset + 1;
-      const ph = makePlaceholder(span.entity_type, idx);
-      const synth = supportsSynthetic(span.entity_type)
-        ? generateSyntheticValue(span.entity_type, baseCounter + offset, { locale })
-        : null;
-      const rendered = defaultMode === 'synthetic' && synth ? synth : ph;
+      const rendered = makePlaceholder(span.entity_type, baseCounter + offset + 1);
       seen.set(key, rendered);
       return rendered;
     };
@@ -847,7 +825,7 @@ const pasteSink: ReviewSink = {
 };
 
 const submitSink: ReviewSink = {
-  original: () => submitInterceptor.submitOriginal(),
+  original: () => submitInterceptor.keepOriginal(),
   anonymized: (text) => submitInterceptor.submitReplaced(text),
   cancelled: () => {
     submitInterceptor.abandon();
@@ -928,8 +906,6 @@ function showReviewOverlay(
           try {
             const result = await requestVaultOperation({
               kind: 'anonymize', text: originalText, spans: approvedSpans,
-              mode: settings.defaultReplacementMode,
-              locale: resolveSyntheticLocale(settings.syntheticLocale, originalText),
             });
             if (!reviewStillCurrent()) return;
             if (result.text === undefined || !result.replacements || !result.entries) throw new Error('Invalid vault response.');
@@ -1026,13 +1002,7 @@ function showReviewOverlay(
     (span: PiiSpan) => resolveThreshold(settings, span.entity_type),
     timings,
     settings.theme,
-    settings.identityVaultEnabled
-      ? makePreviewResolverFactory(
-          identityVault,
-          settings.defaultReplacementMode,
-          resolveSyntheticLocale(settings.syntheticLocale, originalText),
-        )
-      : undefined,
+    settings.identityVaultEnabled ? makePreviewResolverFactory(identityVault) : undefined,
     options,
   );
 
@@ -1160,8 +1130,6 @@ async function anonymizeForTextCopy(text: string, approved: PiiSpan[]): Promise<
   if (settings.identityVaultEnabled) {
     const result = await requestVaultOperation({
       kind: 'anonymize', text, spans: approved,
-      mode: settings.defaultReplacementMode,
-      locale: resolveSyntheticLocale(settings.syntheticLocale, text),
     });
     if (result.text === undefined || !result.replacements || !result.entries) throw new Error('Invalid vault response.');
     for (const [replacement, original] of result.entries) entityMap.addExternal(replacement, original);
@@ -1306,7 +1274,7 @@ const attachmentInterceptor = new AttachmentInterceptor({
       type: 'DETECT_PII',
       payload: { requestId: crypto.randomUUID(), text: stem },
     })) as (PiiResultResponse & { error?: string }) | DetectionCanceledResponse | undefined;
-    return requirePiiResult(response).payload.spans;
+    return nameFindings(requirePiiResult(response).payload.spans);
   },
   reviewText: ({ file, kind, text, spans, nameSpans, notes, canBlackout, position }) =>
     new Promise<File | null>((resolve) => {
@@ -1471,7 +1439,9 @@ const submitInterceptor = new SubmitInterceptor(adapter, {
   onPiiDetected: (text, spans, timings) => {
     scanningIndicator?.stop();
     scanningIndicator = null;
-    showReviewOverlay(text, spans, timings, submitSink);
+    // With "Send med det samme efter gennemgang" on, the buttons say that they send.
+    const sends = settings.sendAfterReview === true;
+    showReviewOverlay(text, spans, timings, submitSink, sends ? { confirmLabel: t('ov.confirmSend'), originalLabel: t('ov.sendOriginal') } : undefined);
   },
 
   onError: (error) => {
@@ -1535,15 +1505,6 @@ const responseObserver = new ResponseObserver(adapter, {
       console.log('[PG:content] De-anonymization banner attached to response');
     }
   },
-  hasKnownSynthetic: (text) => {
-    if (!settings.identityVaultEnabled) return false;
-    for (const record of identityVault.records) {
-      if (record.syntheticValue && text.includes(record.syntheticValue)) {
-        return true;
-      }
-    }
-    return false;
-  },
 });
 
 // --- Clipboard interceptor (toast-based de-anonymization) ---
@@ -1569,8 +1530,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse): undefined
   if (message.type === 'SETTINGS_UPDATED') {
     const vaultToggled = settings?.identityVaultEnabled !== message.payload.identityVaultEnabled;
     settings = message.payload;
+    // A page loaded while PromptSkjold was off is set up now that it is on.
+    if (settings.enabled && !activated) void activateOrFail();
     interceptor.setEnabled(settings.enabled);
     submitInterceptor.setEnabled(settings.enabled);
+    submitInterceptor.setSendAfterReview(settings.sendAfterReview === true);
     fieldWatch.setEnabled(settings.enabled);
     if (vaultToggled) void reloadVaultAndScope();
     clipboardInterceptor.setTheme(settings.theme);
@@ -1598,6 +1562,7 @@ async function init(): Promise<void> {
   await initLanguage();
   interceptor.setEnabled(settings.enabled);
   submitInterceptor.setEnabled(settings.enabled);
+  submitInterceptor.setSendAfterReview(settings.sendAfterReview === true);
   fieldWatch.setEnabled(settings.enabled);
   attachmentInterceptor.setEnabled(settings.enabled && settings.imageCheckEnabled);
   attachmentInterceptor.setOfficeEnabled(settings.officeCheckEnabled);
@@ -1606,10 +1571,45 @@ async function init(): Promise<void> {
     releasePasteInterceptor?.();
     releasePasteInterceptor = null;
     if (settings.debug) {
-      console.log('[PG:content] Extension disabled, not activating');
+      console.log('[PG:content] Extension disabled, waiting to be switched on');
     }
+    activateWhenSwitchedOn();
     return;
   }
+
+  await activate();
+}
+
+/** Whether the page-wide setup below has run (once per page). */
+let activated = false;
+
+/**
+ * A page loaded while PromptSkjold was off still has to be protected once the user switches it on, without a
+ * reload. Listen for that one change; `activate` then registers the full settings listener.
+ */
+function activateWhenSwitchedOn(): void {
+  if (typeof chrome === 'undefined' || !chrome.storage?.onChanged) return;
+  const listener = (changes: Record<string, chrome.storage.StorageChange>, areaName: string): void => {
+    if (areaName !== 'local') return;
+    const next = changes['pg_settings']?.newValue as Settings | undefined;
+    if (!next?.enabled) return;
+    chrome.storage.onChanged.removeListener(listener);
+    settings = next;
+    interceptor.setEnabled(true);
+    submitInterceptor.setEnabled(true);
+    submitInterceptor.setSendAfterReview(settings.sendAfterReview === true);
+    fieldWatch.setEnabled(true);
+    attachmentInterceptor.setEnabled(settings.imageCheckEnabled);
+    attachmentInterceptor.setOfficeEnabled(settings.officeCheckEnabled);
+    void activateOrFail();
+  };
+  chrome.storage.onChanged.addListener(listener);
+}
+
+/** The page-wide setup: status chip, saved replacements, conversation scope, listeners and observers. */
+async function activate(): Promise<void> {
+  if (activated) return;
+  activated = true;
 
   await waitForDocumentBody();
   await maybeShowCriticalLocalAiModal();
@@ -1630,10 +1630,8 @@ async function init(): Promise<void> {
   releasePasteInterceptor?.();
   releasePasteInterceptor = null;
 
-  // React to vault edits made elsewhere (options page, other tabs).
-  // Without this, a user editing the synthetic value of "John Doe" in the
-  // options page would still see the old value applied to subsequent
-  // pastes in this tab until reload.
+  // React to vault edits made elsewhere (options page, other tabs), so a
+  // deleted or re-typed entry is not applied from a stale copy until reload.
   if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
     chrome.storage.onChanged.addListener((changes, areaName) => {
       if (areaName !== 'local') return;
@@ -1651,9 +1649,15 @@ async function init(): Promise<void> {
         const next = changes['pg_settings'].newValue as Settings | undefined;
         if (next) {
           const vaultToggled = settings?.identityVaultEnabled !== next.identityVaultEnabled;
+          const revealToggled = settings?.revealOriginalsEnabled !== next.revealOriginalsEnabled;
           settings = next;
+          if (revealToggled) {
+            if (next.revealOriginalsEnabled === true) refreshBanners();
+            else detachAllBanners();
+          }
           interceptor.setEnabled(settings.enabled);
           submitInterceptor.setEnabled(settings.enabled);
+          submitInterceptor.setSendAfterReview(settings.sendAfterReview === true);
           fieldWatch.setEnabled(settings.enabled);
           attachmentInterceptor.setEnabled(settings.enabled && settings.imageCheckEnabled);
           attachmentInterceptor.setOfficeEnabled(settings.officeCheckEnabled);
@@ -1701,7 +1705,13 @@ async function init(): Promise<void> {
   }
 }
 
-void init().catch((error) => {
+function activateOrFail(): Promise<void> {
+  return activate().catch(failInitialization);
+}
+
+void init().catch(failInitialization);
+
+function failInitialization(error: unknown): void {
   // Do not leave an initial paste held if local state restoration fails.
   // Disabling the interceptor restores the user's original paste through the
   // guarded handoff rather than silently dropping it.
@@ -1734,4 +1744,4 @@ void init().catch((error) => {
     pageStatusChip ??= new PageStatusChip(settings?.theme ?? 'dark');
     refreshPageStatusChip();
   });
-});
+}

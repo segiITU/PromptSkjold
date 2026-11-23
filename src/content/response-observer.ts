@@ -4,11 +4,6 @@ import { RESPONSE_DEBOUNCE_MS } from '../shared/constants';
 
 export interface ResponseObserverCallbacks {
   onResponseWithPlaceholders: (element: HTMLElement, text: string) => void;
-  /** Optional sync predicate that returns true when `text` contains a
-   *  known synthetic value from the identity vault. The shape gate alone
-   *  misses responses that only echo back synthetic strings (e.g.
-   *  "Jordan Park"), which have no placeholder-like form. */
-  hasKnownSynthetic?: (text: string) => boolean;
 }
 
 /**
@@ -120,9 +115,7 @@ export class ResponseObserver {
     // responses where every placeholder was mangled (`PERSON 1`,
     // `person_1`, …). False positives are harmless: the banner re-checks
     // against the entity map and bails when nothing is revealable.
-    const hasShape = hasPotentialPlaceholderShape(text);
-    const hasSynthetic = this.callbacks.hasKnownSynthetic?.(text) ?? false;
-    if (hasShape || hasSynthetic) {
+    if (hasPotentialPlaceholderShape(text)) {
       this.callbacks.onResponseWithPlaceholders(element, text);
     }
   }

@@ -11,7 +11,6 @@
 	let imageCheck = $state(true);
 	let officeCheck = $state(false);
 	let groups: Partial<Record<GroupName, boolean>> = $state({});
-	let replaceLanguage: Settings['syntheticLocale'] = $state('auto');
 	let mode: Settings['protectionMode'] = $state('anonymize');
 
 	onMount(() => {
@@ -19,7 +18,6 @@
 			imageCheck = settings.imageCheckEnabled;
 			officeCheck = settings.officeCheckEnabled;
 			groups = { ...settings.groupsEnabled };
-			replaceLanguage = settings.syntheticLocale;
 			mode = settings.protectionMode;
 		});
 	});
@@ -45,10 +43,6 @@
 		await saveSettings({ protectionMode: value });
 	}
 
-	async function setReplaceLanguage(value: Settings['syntheticLocale']): Promise<void> {
-		replaceLanguage = value;
-		await saveSettings({ syntheticLocale: value });
-	}
 </script>
 
 <div class="controls">
@@ -73,21 +67,21 @@
 	</div>
 
 	<h3>{UI.flagTitle[lang]}</h3>
+	<p class="context">{UI.flagContext[lang]}</p>
 	{#each FLAG_GROUPS as group (group.id)}
 		<div class="row">
-			<div class="copy"><span class="title">{group.label[lang]}</span><span class="hint">{group.covers[lang]}</span></div>
+			<div class="copy">
+				<span class="title">{group.label[lang]}</span><span class="hint">{group.covers[lang]}</span>
+				<ul class="examples" aria-label={UI.flagExamples[lang]}>
+					{#each group.examples as example (example.v)}
+						<li><mark>{example.v}</mark><span class="arrow" aria-hidden="true">→</span><span class="sr-only">{UI.flagBecomes[lang]}</span><code>{example.ph}</code></li>
+					{/each}
+				</ul>
+			</div>
 			<Toggle checked={groups[group.id] ?? GROUP_DEFAULT_ON[group.id]} label={group.label[lang]} onchange={(checked) => setGroup(group.id, checked)} />
 		</div>
 	{/each}
 
-	<div class="row">
-		<div class="copy"><span class="title">{UI.replaceLanguage[lang]}</span></div>
-		<select value={replaceLanguage} aria-label={UI.replaceLanguage[lang]} onchange={(event) => setReplaceLanguage(event.currentTarget.value as Settings['syntheticLocale'])}>
-			<option value="auto">{UI.replaceAuto[lang]}</option>
-			<option value="da">{UI.replaceDa[lang]}</option>
-			<option value="en">{UI.replaceEn[lang]}</option>
-		</select>
-	</div>
 
 	<aside class="pin"><strong>{UI.pinTitle[lang]}</strong><p>{UI.pinBody[lang]}</p></aside>
 </div>
@@ -103,7 +97,13 @@
 	.copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 	.title { font-size: 14px; font-weight: 500; }
 	.hint { color: var(--color-muted); font-size: 12px; }
-	select { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: var(--border-hairline); background: transparent; color: var(--color-ink); }
+	.context { margin: 0 0 6px; color: var(--color-muted); font-size: 12px; line-height: 1.5; }
+	.examples { list-style: none; margin: 6px 0 2px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; }
+	.examples li { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 6px; border: var(--border-hairline); font-size: 11.5px; line-height: 1.5; max-width: 100%; }
+	.examples mark { padding: 0 3px; border-radius: 3px; background: #e9d5ff; color: #6b21a8; overflow-wrap: anywhere; }
+	.examples code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; color: var(--color-ink); }
+	.arrow { color: var(--color-muted); }
+	.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 	.pin { margin-top: 16px; padding: 12px 14px; border-radius: 12px; background: var(--color-card); border: var(--border-hairline); font-size: 13px; }
 	.pin p { margin: 4px 0 0; color: var(--color-muted); line-height: 1.5; }
 </style>

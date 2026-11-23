@@ -218,7 +218,11 @@ pub fn validate_birthplace_value(text: &str) -> bool {
 /// issued since 2007 no longer satisfy it. Feb 29 is accepted for any year
 /// divisible by 4 since the century is not known.
 fn validate_cpr(text: &str) -> bool {
-    let digits: Vec<u32> = text.chars().filter_map(|c| c.to_digit(10)).collect();
+    let mut digits: Vec<u32> = text.chars().filter_map(|c| c.to_digit(10)).collect();
+    // A dotted date may carry a four-digit year (01.01.1990-1234): keep the last two year digits.
+    if digits.len() == 12 {
+        digits.drain(4..6);
+    }
     if digits.len() != 10 {
         return false;
     }

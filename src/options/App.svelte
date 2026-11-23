@@ -4,13 +4,13 @@
 	import { tr } from '../shared/i18n/store';
 	import type { MessageKey } from '../shared/i18n/da';
 	import AllowlistCard from './components/AllowlistCard.svelte';
+	import BehaviorCard from './components/BehaviorCard.svelte';
 	import BlocklistCard from './components/BlocklistCard.svelte';
 	import CancelDetectionCard from './components/CancelDetectionCard.svelte';
 	import CodeBlocksCard from './components/CodeBlocksCard.svelte';
 	import DebugSystemCheckCard from './components/DebugSystemCheckCard.svelte';
 	import LanguageCard from './components/LanguageCard.svelte';
 	import OcrCard from './components/OcrCard.svelte';
-	import SyntheticLocaleCard from './components/SyntheticLocaleCard.svelte';
 	import PublicSupportCard from './components/PublicSupportCard.svelte';
 	import ProtectionModeCard from './components/ProtectionModeCard.svelte';
 	import SensitivityCard from './components/SensitivityCard.svelte';
@@ -20,6 +20,7 @@
 	import { openOnboarding } from '../shared/onboarding-storage';
 
 	const model = createOptionsModel();
+	const settingsStore = model.settings;
 	let allowlistCard: AllowlistCard | undefined = $state();
 	let activeId = $state('system-compatibility-section');
 
@@ -28,13 +29,13 @@
 		{ id: 'system-compatibility-section', label: 'nav.system' },
 		{ id: 'sites-section', label: 'nav.sites' },
 		{ id: 'protection-mode-section', label: 'nav.mode' },
+		{ id: 'behavior-section', label: 'nav.behavior' },
 		{ id: 'sensitivity-section', label: 'nav.sens' },
 		{ id: 'allowlist-section', label: 'nav.allow' },
 		{ id: 'blocklist-section', label: 'nav.block' },
 		{ id: 'vault-section', label: 'nav.vault' },
 		{ id: 'cancel-detection-section', label: 'nav.cancel' },
 		{ id: 'code-blocks-section', label: 'nav.code' },
-		{ id: 'synthetic-locale-section', label: 'nav.synthetic' },
 		{ id: 'ocr-section', label: 'nav.ocr' },
 		{ id: 'language-section', label: 'nav.language' },
 		{ id: 'support-section', label: 'nav.help' },
@@ -114,6 +115,8 @@
 
 			<ProtectionModeCard settings={model.settings} setValue={model.setProtectionMode} />
 
+			<BehaviorCard settings={model.settings} setFlag={model.setFlag} />
+
 			<SensitivityCard
 				settings={model.settings}
 				groupNames={model.groupNames}
@@ -144,7 +147,6 @@
 				settings={model.settings}
 				records={model.vaultRecords}
 				setVaultEnabled={model.setVaultEnabled}
-				setDefaultReplacementMode={model.setDefaultReplacementMode}
 				updateRecord={model.updateVaultRecord}
 				deleteRecord={model.deleteVaultRecord}
 				exportVault={model.exportVault}
@@ -156,7 +158,6 @@
 
 			<CodeBlocksCard settings={model.settings} setValue={model.setSkipCodeBlocks} />
 
-			<SyntheticLocaleCard settings={model.settings} setValue={model.setSyntheticLocale} />
 
 			<OcrCard settings={model.settings} setValue={model.setImageCheckEnabled} setOffice={model.setOfficeCheckEnabled} />
 
@@ -166,13 +167,16 @@
 
 			<PublicSupportCard />
 
-			<DebugSystemCheckCard
-				settings={model.settings}
-				status={model.systemCompatibility}
-				setDebug={model.setDebug}
-				applyScenario={model.applyDebugSystemCheckScenario}
-				clearOverride={model.clearDebugSystemCheck}
-			/>
+			<!-- For testing only: shown once debug mode is on (Fejlsøgning under Indstillinger in the popup). -->
+			{#if $settingsStore?.debug}
+				<DebugSystemCheckCard
+					settings={model.settings}
+					status={model.systemCompatibility}
+					setDebug={model.setDebug}
+					applyScenario={model.applyDebugSystemCheckScenario}
+					clearOverride={model.clearDebugSystemCheck}
+				/>
+			{/if}
 		</main>
 	</div>
 </div>

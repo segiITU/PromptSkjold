@@ -210,6 +210,16 @@ mod tests {
         assert_detects("Danish", "Pia bad om hjælp. Hendes cpr er 230189-6382, og hun bor alene.", EntityType::Cpr, "230189-6382");
         assert_detects("Danish", "Kunde 230189-6382 ringede i dag", EntityType::Cpr, "230189-6382");
         assert_detects("English", "Her national ID, 230189-6382, was on the form.", EntityType::Cpr, "230189-6382");
+        assert_detects("Danish", "Mit CPR-nummer: 23.01.89-6382 tak.", EntityType::Cpr, "23.01.89-6382");
+    }
+
+    #[test]
+    fn income_is_found_on_its_own() {
+        assert_detects("Danish", "Jeg tjener 42.000 kr. om måneden", EntityType::FinancialInfo, "42.000 kr");
+        assert_detects("Danish", "Løn: 42.000 kr.", EntityType::FinancialInfo, "42.000 kr.");
+        assert_detects("Danish", "Min månedsløn er 42.000 kr.", EntityType::FinancialInfo, "42.000 kr.");
+        assert_detects("English", "I earn 42,000 kr. a month", EntityType::FinancialInfo, "42,000 kr");
+        assert_detects("Danish", "Hendes cpr er 230189\u{2011}6382, og hun bor alene.", EntityType::Cpr, "230189\u{2011}6382");
     }
 
     fn assert_detects_cases(cases: &[DetectionCase]) {

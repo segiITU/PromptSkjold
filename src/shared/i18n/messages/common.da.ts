@@ -17,8 +17,9 @@ export const daCommon = {
   'common.loading': 'Henter …',
   'common.disclaimer':
     'PromptSkjold er en hjælp og kan overse ting eller markere forkert. Læs altid teksten igennem, før du sender den.',
+  'common.daEn': 'dansk/engelsk',
   'common.aiNotice':
-    'Tjekket bruger en lokal AI-model på din enhed. Den kan overse ting eller markere forkert, så læs teksten igennem, før du sender den.',
+    'Tjekket foregår med en lokal AI-model på din enhed. Den kan overse ting eller markere forkert, så læs teksten igennem, før du sender den.',
   'common.confidence': 'Sikkerhed {p} %',
   'common.confidenceLow': 'Sikkerhed {p} %, tjek selv',
 

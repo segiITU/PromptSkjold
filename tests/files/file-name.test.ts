@@ -1,4 +1,4 @@
-import { cleanFileName, joinNameAndBody, nameForDetection, neutralFileName, splitFileName } from '../../src/files/file-name';
+import { cleanFileName, joinNameAndBody, nameFindings, nameForDetection, neutralFileName, splitFileName } from '../../src/files/file-name';
 import type { PiiSpan } from '../../src/shared/message-types';
 
 const span = (text: string, whole: string, entity_type: PiiSpan['entity_type'] = 'PERSON'): PiiSpan => {
@@ -98,5 +98,16 @@ describe('cleanFileName', () => {
 
   test('no replacements, no change', () => {
     expect(cleanFileName('plain.txt', [])).toBe('plain.txt');
+  });
+});
+
+describe('nameFindings', () => {
+  const at = (text: string, source: 'ner' | 'regex', entity_type: PiiSpan['entity_type'] = 'PERSON'): PiiSpan =>
+    ({ start: 0, end: text.length, text, entity_type, score: 0.84, source });
+
+  test('drops a lone word the model took for a name, keeps longer names and pattern findings', () => {
+    expect(nameFindings([at('clean', 'ner'), at('scannet', 'ner', 'LOCATION')])).toEqual([]);
+    expect(nameFindings([at('Mette Hansen', 'ner')]).map((s) => s.text)).toEqual(['Mette Hansen']);
+    expect(nameFindings([at('010190-1234', 'regex', 'CPR')]).map((s) => s.text)).toEqual(['010190-1234']);
   });
 });

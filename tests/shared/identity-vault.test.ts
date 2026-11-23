@@ -6,13 +6,10 @@ import {
   updateRecord,
   deleteRecord,
   recordsByRecency,
-  activeReplacement,
-  buildReverseIndex,
   loadIdentityVault,
   saveIdentityVault,
   clearIdentityVault,
   type IdentityVaultData,
-  type IdentityRecord,
 } from '../../src/shared/identity-vault';
 import type { PiiSpan } from '../../src/shared/message-types';
 
@@ -57,7 +54,6 @@ describe('identity-vault', () => {
       expect(result.record.originalText).toBe('Alice');
       expect(result.record.entityType).toBe('PERSON');
       expect(result.record.placeholder).toBe('[PERSON_1]');
-      expect(result.record.replacementMode).toBe('placeholder');
       expect(result.record.usageCount).toBe(1);
       expect(data.records).toHaveLength(1);
     });
@@ -99,17 +95,11 @@ describe('identity-vault', () => {
       expect(e1.placeholder).toBe('[EMAIL_1]');
     });
 
-    test('synthetic value is pre-generated for capable types', () => {
+    test('a new record carries only its placeholder as replacement (no made-up value)', () => {
       const data = emptyVaultData();
       const r = upsertEntity(data, makeSpan('PERSON', 'Alice')).record;
-      expect(r.syntheticValue).toBeTruthy();
-      expect(r.syntheticValue).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+/);
-    });
-
-    test('synthetic value is empty string for opt-out types', () => {
-      const data = emptyVaultData();
-      const r = upsertEntity(data, makeSpan('PASSWORD', 'hunter2')).record;
-      expect(r.syntheticValue).toBe('');
+      expect(r).not.toHaveProperty('syntheticValue');
+      expect(r).not.toHaveProperty('replacementMode');
     });
 
     test('records lastSeenAt and usageCount on reuse', () => {
@@ -143,28 +133,6 @@ describe('identity-vault', () => {
   });
 
   describe('updateRecord', () => {
-    test('updates replacement mode', () => {
-      const data = emptyVaultData();
-      const r = upsertEntity(data, makeSpan('PERSON', 'Alice')).record;
-      const updated = updateRecord(data, r.id, { replacementMode: 'synthetic' });
-      expect(updated?.replacementMode).toBe('synthetic');
-    });
-
-    test('forces placeholder mode when no synthetic available', () => {
-      const data = emptyVaultData();
-      const r = upsertEntity(data, makeSpan('PASSWORD', 'hunter2')).record;
-      const updated = updateRecord(data, r.id, { replacementMode: 'synthetic' });
-      // syntheticValue is empty for PASSWORD, so synthetic should be coerced back.
-      expect(updated?.replacementMode).toBe('placeholder');
-    });
-
-    test('updates synthetic value', () => {
-      const data = emptyVaultData();
-      const r = upsertEntity(data, makeSpan('PERSON', 'Alice')).record;
-      const updated = updateRecord(data, r.id, { syntheticValue: 'Custom Name' });
-      expect(updated?.syntheticValue).toBe('Custom Name');
-    });
-
     test('toggles pinned flag', () => {
       const data = emptyVaultData();
       const r = upsertEntity(data, makeSpan('PERSON', 'Alice')).record;
@@ -201,81 +169,6 @@ describe('identity-vault', () => {
       upsertEntity(data, makeSpan('PERSON', 'Carol'), 2000);
       const sorted = recordsByRecency(data);
       expect(sorted.map((r) => r.originalText)).toEqual(['Bob', 'Carol', 'Alice']);
-    });
-  });
-
-  describe('activeReplacement', () => {
-    test('returns placeholder by default', () => {
-      const r: IdentityRecord = {
-        id: 'x',
-        originalText: 'Alice',
-        normalizedKey: 'alice',
-        entityType: 'PERSON',
-        placeholder: '[PERSON_1]',
-        syntheticValue: 'Jordan Park',
-        replacementMode: 'placeholder',
-        pinned: false,
-        createdAt: 0,
-        updatedAt: 0,
-        lastSeenAt: 0,
-        usageCount: 1,
-      };
-      expect(activeReplacement(r, 'placeholder')).toBe('[PERSON_1]');
-      expect(activeReplacement(r, 'synthetic')).toBe('[PERSON_1]');
-    });
-
-    test('returns synthetic when record opts in', () => {
-      const r: IdentityRecord = {
-        id: 'x',
-        originalText: 'Alice',
-        normalizedKey: 'alice',
-        entityType: 'PERSON',
-        placeholder: '[PERSON_1]',
-        syntheticValue: 'Jordan Park',
-        replacementMode: 'synthetic',
-        pinned: false,
-        createdAt: 0,
-        updatedAt: 0,
-        lastSeenAt: 0,
-        usageCount: 1,
-      };
-      expect(activeReplacement(r, 'placeholder')).toBe('Jordan Park');
-    });
-
-    test('falls back to placeholder when synthetic empty', () => {
-      const r: IdentityRecord = {
-        id: 'x',
-        originalText: 'pwd',
-        normalizedKey: 'pwd',
-        entityType: 'PASSWORD',
-        placeholder: '[PASSWORD_1]',
-        syntheticValue: '',
-        replacementMode: 'synthetic',
-        pinned: false,
-        createdAt: 0,
-        updatedAt: 0,
-        lastSeenAt: 0,
-        usageCount: 1,
-      };
-      expect(activeReplacement(r, 'synthetic')).toBe('[PASSWORD_1]');
-    });
-  });
-
-  describe('buildReverseIndex', () => {
-    test('maps both placeholder and synthetic back to record', () => {
-      const data = emptyVaultData();
-      const r = upsertEntity(data, makeSpan('PERSON', 'Alice')).record;
-      const index = buildReverseIndex(data);
-      expect(index.get(r.placeholder)).toBe(r);
-      expect(index.get(r.syntheticValue)).toBe(r);
-    });
-
-    test('omits empty synthetic values', () => {
-      const data = emptyVaultData();
-      const r = upsertEntity(data, makeSpan('PASSWORD', 'hunter2')).record;
-      const index = buildReverseIndex(data);
-      expect(index.get(r.placeholder)).toBe(r);
-      expect(index.has('')).toBe(false);
     });
   });
 
@@ -354,6 +247,9 @@ describe('identity-vault', () => {
       const loaded = await loadIdentityVault();
       expect(loaded.records).toHaveLength(1);
       expect(loaded.records[0].id).toBe('good');
+      // Made-up values stored by older versions are dropped on load.
+      expect(loaded.records[0]).not.toHaveProperty('syntheticValue');
+      expect(loaded.records[0]).not.toHaveProperty('replacementMode');
     });
   });
 

@@ -1,4 +1,4 @@
-import { ONBOARDING_KEY, loadOnboardingState, markOnboardingDone, openOnboardingOnInstall } from '../../src/shared/onboarding-storage';
+import { ONBOARDING_KEY, acceptTerms, loadOnboardingState, openOnboardingOnInstall, termsAccepted } from '../../src/shared/onboarding-storage';
 import { SUGGESTED_SITES, remainingSuggestions } from '../../src/shared/suggested-sites';
 import { parseSiteInput } from '../../src/shared/user-sites';
 
@@ -32,9 +32,11 @@ describe('welcome guide opening', () => {
   });
 
   test('does not open it again once it has been shown', async () => {
-    await markOnboardingDone();
+    expect(await termsAccepted()).toBe(false);
+    await acceptTerms(1234);
     expect((store[ONBOARDING_KEY] as { done: boolean }).done).toBe(true);
-    expect(await loadOnboardingState()).toMatchObject({ done: true });
+    expect(await loadOnboardingState()).toMatchObject({ done: true, termsAcceptedAt: 1234 });
+    expect(await termsAccepted()).toBe(true);
     expect(await openOnboardingOnInstall('install')).toBe(false);
     expect(create).not.toHaveBeenCalled();
   });

@@ -201,7 +201,6 @@ describe('hasReversibleContent — mangled detection', () => {
       'Alice here',
       [makeSpan('PERSON', 'Alice')],
       vault,
-      'placeholder',
     );
 
     expect(hasReversibleContent('PERSON 1 said hi', vault)).toBe(true);

@@ -14,11 +14,11 @@ Depending on enabled features and usage, local storage can include:
 - local feedback or correction logs
 - if file review is on: the OCR language files (about 6.7 MB, no personal data), kept in the browser's Cache API and IndexedDB
 
-This data can include original sensitive text because placeholder restoration needs a local mapping from placeholders or synthetic values back to the original value.
+This data can include original sensitive text because placeholder restoration needs a local mapping from placeholders back to the original value.
 
 ## Saved Replacements (Identity Vault)
 
-The identity vault, shown as **Gemte erstatninger** (Saved replacements) in the popup and on the options page, keeps consistent replacements across supported conversations and providers. For example, the same name can resolve to the same placeholder or synthetic value on `chatgpt.com`, `chat.openai.com`, `claude.ai`, and `gemini.google.com`.
+The identity vault, shown as **Gemte erstatninger** (Saved replacements) in the popup and on the options page, keeps consistent replacements across supported conversations and providers. For example, the same name can resolve to the same placeholder on `chatgpt.com`, `chat.openai.com`, `claude.ai`, and `gemini.google.com`.
 
 Vault records are stored locally in the browser profile. They are not placed in Chrome sync storage by this project.
 

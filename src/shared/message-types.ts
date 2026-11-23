@@ -349,16 +349,6 @@ export interface BlocklistEntry {
 }
 
 /**
- * How an anonymised entity is rendered into the outgoing prompt.
- *  - `placeholder`: typed token like `[PERSON_1]` (default; safest, easy
- *    to round-trip but can degrade LLM response quality).
- *  - `synthetic`: realistic but obviously-fake replacement like
- *    `Jordan Park`. Improves response naturalness at the cost of having
- *    to track synthetic-to-original mappings during de-anonymisation.
- */
-export type ReplacementModeSetting = 'placeholder' | 'synthetic';
-
-/**
  * Visual theme applied to extension UI surfaces (popup, options page,
  * Shadow DOM components on host pages). `dark` matches the default
  * deep-blue gradient palette; `light` is a minimal, low-contrast white
@@ -390,9 +380,6 @@ export interface Settings {
   groupsEnabled: Record<GroupName, boolean>;
   /** Which category defaults `groupsEnabled` was saved under (see GROUP_DEFAULTS_VERSION). */
   groupDefaultsVersion: number;
-  /** Default replacement mode applied to records whose own
-   *  `replacementMode` matches this. Effectively a global toggle. */
-  defaultReplacementMode: ReplacementModeSetting;
   /** Master switch for the cross-session identity vault. When false the
    *  legacy per-conversation anonymisation behaviour is used. */
   identityVaultEnabled: boolean;
@@ -401,6 +388,10 @@ export interface Settings {
   theme: ThemeSetting;
   /** Fine-grained switch for the clipboard de-anonymization toast. */
   clipboardInterceptEnabled: boolean;
+  /** Show "Vis originaler / Skjul originaler" on chatbot replies that hold stand-ins. Off unless the user turns it on. */
+  revealOriginalsEnabled: boolean;
+  /** After reviewing a typed message, send it right away. Off: the reviewed text is left in the box for the user to send. */
+  sendAfterReview: boolean;
   /** When true, skip PII detection inside fenced code blocks / preformatted regions. */
   skipCodeBlocks: boolean;
   /** What to do after the user explicitly cancels a running paste scan. */
@@ -415,8 +406,6 @@ export interface Settings {
   imageCheckEnabled: boolean;
   /** Read Excel (.xlsx) and PowerPoint (.pptx) files for personal data. Off by default: large files can be slow to check. */
   officeCheckEnabled: boolean;
-  /** Language of the fake replacement values. `auto` follows the language of the text. */
-  syntheticLocale: 'auto' | 'da' | 'en';
   /**
    * What a finding leads to: 'anonymize' offers the review with replacement (default); 'block' holds the
    * paste, the message or the file and only shows what was found.

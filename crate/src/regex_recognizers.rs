@@ -45,9 +45,16 @@ static PHONE_RE: LazyLock<Regex> = LazyLock::new(|| {
 
 static SSN_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b\d{3}-\d{2}-\d{4}\b").unwrap());
 
-// Danish CPR (DDMMYY-SSSS): separator required (dash, space or dot); the bare form needs context.
+// Danish CPR (DDMMYY-SSSS): separator required (dash, space or dot); the bare form needs context. Dashes
+// include the non-breaking hyphen, en and em dash and the minus sign that Word and PDFs put in.
 static CPR_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\b(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])\d{2}[ \t\x{a0}\-.]\d{4}\b").unwrap()
+    Regex::new(r"\b(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])\d{2}[ \t\x{a0}\-.\x{2010}-\x{2015}\x{2212}]\d{4}\b").unwrap()
+});
+
+// CPR written with a dotted date (DD.MM.YY-SSSS or DD.MM.YYYY-SSSS). Only a dash may join the date and the
+// serial, so a date followed by a time or another number ("01.02.24 1430") is not taken for one.
+static CPR_DOTTED_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\b(?:0[1-9]|[12]\d|3[01])\.(?:0[1-9]|1[0-2])\.(?:19|20)?\d{2}[\-\x{2010}-\x{2015}\x{2212}]\d{4}\b").unwrap()
 });
 
 static CPR_BARE_RE: LazyLock<Regex> = LazyLock::new(|| {
@@ -335,7 +342,7 @@ static LABELLED_WORKPLACE_RE: LazyLock<Regex> = LazyLock::new(|| {
 // "earned 5000 points" is left alone.
 static EARNINGS_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
-        r"(?i:\b(?:tjener|tjente|earns|earned))[ \t]+(?i:(?:ca\.?|approx\.?|around|about|omkring)[ \t]+)?",
+        r"(?i:\b(?:tjener|tjente|earn|earns|earned))[ \t]+(?i:(?:ca\.?|approx\.?|around|about|omkring)[ \t]+)?",
         r"((?:(?i:kr\.?|dkk|usd|eur)[ \t]*|[€$£])(?:\d{1,3}(?:[., \x{a0}]\d{3})+|\d+)(?:[.,]\d{1,2})?(?i:[ \t]*(?:mio\.?|millioner|million|k)\b)?",
         r"|(?:\d{1,3}(?:[., \x{a0}]\d{3})+|\d+)(?:[.,]\d{1,2})?(?i:[ \t]*(?:mio\.?|millioner|million|k)\b)?[ \t]*(?i:kr\.?|dkk|usd|eur)\b|(?:\d{1,3}(?:[., \x{a0}]\d{3})+|\d+)[ \t]*[€$£])"
     ))
@@ -555,6 +562,11 @@ const RECOGNIZERS: &[Recognizer] = &[
     },
     Recognizer {
         pattern: &CPR_RE,
+        entity_type: EntityType::Cpr,
+        base_score: 0.85,
+    },
+    Recognizer {
+        pattern: &CPR_DOTTED_RE,
         entity_type: EntityType::Cpr,
         base_score: 0.85,
     },
@@ -1131,6 +1143,23 @@ mod tests {
         ] {
             assert!(texts_of(text, EntityType::IpAddress).is_empty(), "{text}");
         }
+    }
+
+    #[test]
+    fn test_cpr_with_typographic_dashes_and_dotted_dates() {
+        for (text, want) in [
+            ("CPR 010190\u{2011}1234 tak", "010190\u{2011}1234"),
+            ("CPR 010190\u{2013}1234 tak", "010190\u{2013}1234"),
+            ("CPR 010190\u{2212}1234 tak", "010190\u{2212}1234"),
+            ("CPR-nummer: 01.01.90-1234", "01.01.90-1234"),
+            ("cpr 01.01.1990-1234", "01.01.1990-1234"),
+            ("cpr 01.01.90\u{2013}1234", "01.01.90\u{2013}1234"),
+        ] {
+            assert_eq!(texts_of(text, EntityType::Cpr), vec![want.to_string()], "{text}");
+        }
+        // A dotted date followed by a time is not a CPR number, nor is an impossible date.
+        assert!(texts_of("Mødet 01.02.24 1430 i salen", EntityType::Cpr).is_empty());
+        assert!(texts_of("cpr 31.02.90-1234", EntityType::Cpr).is_empty());
     }
 
     #[test]

@@ -3,6 +3,7 @@
 	import type { LocalAiUnloadTimeoutMs, Settings, SystemCompatibilityStatus } from '../../shared/message-types';
 	import { LOCAL_AI_UNLOAD_TIMEOUT_CHOICES, nerModelChoices, nerModelChoiceValue } from '../../shared/constants';
 	import { tr } from '../../shared/i18n/store';
+	import type { MessageKey } from '../../shared/i18n/da';
 	import CardHeading from '../../popup/components/CardHeading.svelte';
 	import Toggle from '../../popup/components/Toggle.svelte';
 
@@ -69,9 +70,20 @@
 		if ($warmupState === 'loading') return $tr('sys.rt.loading');
 		if ($warmupState === 'ready') return $tr('sys.rt.ready');
 		if ($warmupState === 'failed') return $tr('sys.rt.failed');
-		if (runtime === 'not-loaded') return $tr('sys.rt.notLoaded');
-		if (runtime === 'unknown') return $tr('sys.rt.unknown');
-		return $tr('sys.rt.state', { state: runtime });
+		if (runtime === 'not-loaded' || runtime === 'idle') return $tr('sys.rt.notLoaded');
+		if (runtime === 'loading') return $tr('sys.rt.loading');
+		if (runtime === 'ready') return $tr('sys.rt.ready');
+		if (runtime === 'failed') return $tr('sys.rt.failed');
+		if (runtime === 'unavailable') return $tr('sys.rt.unavailable');
+		return $tr('sys.rt.unknown');
+	});
+
+	// The notes are written from the status here, in the interface language (the stored ones are English).
+	let notes = $derived.by(() => {
+		if (!$status) return [];
+		const list = [$tr(`sys.note.${$status.tier}` as MessageKey)];
+		if ($status.webGpu !== 'available') list.push($tr(`sys.note.gpu.${$status.webGpu}` as MessageKey));
+		return list;
 	});
 
 	let localAiEnabled = $derived($settings?.nerProvider !== 'off');
@@ -131,7 +143,7 @@
 				onchange={(event) => setNerModelChoice(event.currentTarget.value)}
 			>
 				{#each modelChoices as choice (choice.value)}
-					<option value={choice.value}>{choice.label}</option>
+					<option value={choice.value}>{choice.label.replace('Danish/English', $tr('common.daEn'))}</option>
 				{/each}
 			</select>
 			<p class="pk-fine">{$tr('sys.q4')}</p>
@@ -184,12 +196,12 @@
 		<dl class="pk-facts">
 			<div><dt>{$tr('sys.statusAi')}</dt><dd>{localAiLabel}</dd></div>
 			<div><dt>{$tr('sys.statusRt')}</dt><dd>{runtimeLabel}</dd></div>
-			<div><dt>{$tr('sys.webgpu')}</dt><dd>{$status?.webGpu ?? $tr('sys.webgpuChecking')}</dd></div>
+			<div><dt>{$tr('sys.webgpu')}</dt><dd>{$status ? $tr(`sys.gpu.${$status.webGpu}` as MessageKey) : $tr('sys.webgpuChecking')}</dd></div>
 		</dl>
 
-		{#if $status?.notes?.length}
+		{#if notes.length}
 			<ul class="notes" aria-label={$tr('sys.notesAria')}>
-				{#each $status.notes as note (note)}
+				{#each notes as note (note)}
 					<li class="pk-fine">{note}</li>
 				{/each}
 			</ul>

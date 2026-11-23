@@ -44,6 +44,54 @@ describe('PasteInterceptor', () => {
     });
   });
 
+  describe('text dropped into the message box', () => {
+    const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+    const dropEvent = (text: string, files = 0): DragEvent => {
+      const event = new Event('drop', { bubbles: true, cancelable: true, composed: true }) as DragEvent;
+      Object.defineProperty(event, 'dataTransfer', {
+        value: { getData: () => text, files: { length: files }, types: files ? ['Files'] : ['text/plain'] },
+      });
+      return event;
+    };
+
+    function fixture() {
+      const input = document.createElement('textarea');
+      document.body.append(input);
+      const callbacks = makeCallbacks();
+      const interceptor = new PasteInterceptor({ ...adapter, getInputElement: () => input, insertText: jest.fn() }, callbacks);
+      interceptor.start();
+      return { input, interceptor, callbacks };
+    }
+
+    it('holds dropped text and reviews it like a paste', async () => {
+      const f = fixture();
+      (chrome.runtime.sendMessage as jest.Mock).mockResolvedValue({ type: 'PII_RESULT', payload: { spans: [] } });
+      const event = dropEvent('Mette Hansen, CPR 010190-1234, mette@mail.dk');
+      f.input.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      await flush();
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'DETECT_PII' }));
+      f.interceptor.stop();
+    });
+
+    it('leaves dropped files to the attachment check', () => {
+      const f = fixture();
+      const event = dropEvent('', 1);
+      f.input.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      f.interceptor.stop();
+    });
+
+    it('leaves text moved within the message box alone', () => {
+      const f = fixture();
+      f.input.dispatchEvent(new Event('dragstart', { bubbles: true, composed: true }));
+      const event = dropEvent('Mette Hansen, CPR 010190-1234, mette@mail.dk');
+      f.input.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      f.interceptor.stop();
+    });
+  });
+
   describe('asynchronous paste ownership', () => {
     const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
     const clean = { type: 'PII_RESULT', payload: { spans: [] } };

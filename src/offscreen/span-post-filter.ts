@@ -28,6 +28,9 @@ const PRIVATE_IP = /^(?:10\.|127\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/;
 
 const PLACEHOLDER_EMAIL_DOMAIN = /@(?:[a-z0-9-]+\.)*example\.(?:com|org|net|dk)$/i;
 
+/** An e-mail address has an @, or one written out ("mette (at) mail.dk", "mette at mail dot dk"). A bare domain is not one. */
+const LOOKS_LIKE_EMAIL = /@|\(at\)|\[at\]|\s(?:at|snabel-a)\s/i;
+
 function isPlaceholderPhone(text: string): boolean {
   let digits = text.replace(/\D/g, '');
   if (digits.length > 8 && digits.startsWith('0045')) digits = digits.slice(4);
@@ -132,6 +135,7 @@ function dropPlaceholdersAndBadAccounts(text: string, spans: PiiSpan[], offsets:
   return spans.filter((span) => {
     if (labels.some(([start, end]) => span.start >= start && span.end <= end)) return false;
     if (span.entity_type === 'EMAIL' && PLACEHOLDER_EMAIL_DOMAIN.test(span.text)) return false;
+    if (span.entity_type === 'EMAIL' && !LOOKS_LIKE_EMAIL.test(span.text)) return false;
     if (span.entity_type === 'PHONE' && isPlaceholderPhone(span.text)) return false;
     // The generic account numbers the extension itself writes: 1234 12345678xx.
     if (span.entity_type === 'BANK_ACCOUNT' && isGenericAccount(text, span, offsets)) return false;

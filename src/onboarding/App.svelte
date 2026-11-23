@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import SuggestedSites from '../popup/components/SuggestedSites.svelte';
 	import { DEFAULT_CURATED_URLS } from '../shared/constants';
-	import { markOnboardingDone } from '../shared/onboarding-storage';
+	import { acceptTerms, loadOnboardingState } from '../shared/onboarding-storage';
 	import { effectiveStatus, watchUserSites, type UserSitesSnapshot } from '../shared/user-sites';
 	import AddSiteDemo from './AddSiteDemo.svelte';
 	import FlowDemo from './FlowDemo.svelte';
@@ -29,15 +29,22 @@
 		index = Math.min(SLIDE_IDS.length - 1, Math.max(0, index + delta));
 	}
 
+	// Ticking the box is the acceptance; it is stored with the time, and the guide then counts as done.
+	async function onAccept(checked: boolean): Promise<void> {
+		accepted = checked;
+		if (checked) await acceptTerms();
+	}
+
 	async function finish(): Promise<void> {
-		await markOnboardingDone();
 		const tab = await chrome.tabs.getCurrent();
 		if (tab?.id !== undefined) await chrome.tabs.remove(tab.id);
 	}
 
 	onMount(() => {
-		// Opening the guide at all counts as having seen it.
-		void markOnboardingDone();
+		// Terms accepted earlier stay accepted when the guide is opened again.
+		void loadOnboardingState().then((state) => {
+			if (state.termsAcceptedAt !== undefined) accepted = true;
+		});
 		const onKey = (event: KeyboardEvent) => {
 			if (event.key === 'ArrowRight') go(1);
 			if (event.key === 'ArrowLeft') go(-1);
@@ -61,7 +68,7 @@
 			<FlowDemo {lang} />
 			<p class="limits">{LIMITS[lang]}</p>
 			<label class="terms">
-				<input type="checkbox" bind:checked={accepted} />
+				<input type="checkbox" checked={accepted} onchange={(event) => void onAccept(event.currentTarget.checked)} />
 				<span>{UI.termsLabel[lang]} <a href={termsUrl} target="_blank" rel="noopener noreferrer">{UI.termsLink[lang]}</a></span>
 			</label>
 		{:else if SLIDE_IDS[index] === 'about'}

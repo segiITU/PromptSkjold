@@ -43,45 +43,31 @@ describe('one person, one stand-in (without cross-session memory)', () => {
 });
 
 describe('one person, one stand-in (with the identity vault)', () => {
-  test('placeholder mode: one record, one placeholder everywhere', () => {
+  test('one record, one placeholder everywhere', () => {
     const vault = emptyVaultData();
-    const r = anonymizeWithVault(TEXT, spansFor(TEXT, ITEMS), vault, 'placeholder');
+    const r = anonymizeWithVault(TEXT, spansFor(TEXT, ITEMS), vault);
     expect(r.text).toBe('Hej, jeg hedder [PERSON_1]. [PERSON_1] svarer om formiddagen, og [PERSON_1] tager telefonen.');
     expect(vault.records.filter((record) => record.entityType === 'PERSON').map((record) => record.originalText)).toEqual(['Sebastian Gilson']);
     expect(r.entityMap.getOriginal('[PERSON_1]')).toBe('Sebastian Gilson');
   });
 
-  test('synthetic mode: the bare names become the first and last name of the same made-up person', () => {
-    const vault = emptyVaultData();
-    const r = anonymizeWithVault(TEXT, spansFor(TEXT, ITEMS), vault, 'synthetic', undefined, 'da');
-    const synthetic = vault.records[0].syntheticValue;
-    const [first, last] = synthetic.split(' ');
-    expect(first && last).toBeTruthy();
-    expect(r.text).toBe(`Hej, jeg hedder ${synthetic}. ${first} svarer om formiddagen, og ${last} tager telefonen.`);
-    expect(vault.records).toHaveLength(1);
-    // The bare made-up names still lead back to the person's own names.
-    expect(r.entityMap.getOriginal(first)).toBe('Sebastian');
-    expect(r.entityMap.getOriginal(last)).toBe('Gilson');
-    expect(r.entityMap.getOriginal(synthetic)).toBe('Sebastian Gilson');
-  });
-
   test('a later conversation reuses the same record for the full and the bare names', () => {
     const vault = emptyVaultData();
-    anonymizeWithVault('Sebastian Gilson skrev.', spansFor('Sebastian Gilson skrev.', [['PERSON', 'Sebastian Gilson']]), vault, 'placeholder');
-    anonymizeWithVault('Mette Holm skrev.', spansFor('Mette Holm skrev.', [['PERSON', 'Mette Holm']]), vault, 'placeholder');
-    const r = anonymizeWithVault(TEXT, spansFor(TEXT, ITEMS), vault, 'placeholder');
+    anonymizeWithVault('Sebastian Gilson skrev.', spansFor('Sebastian Gilson skrev.', [['PERSON', 'Sebastian Gilson']]), vault);
+    anonymizeWithVault('Mette Holm skrev.', spansFor('Mette Holm skrev.', [['PERSON', 'Mette Holm']]), vault);
+    const r = anonymizeWithVault(TEXT, spansFor(TEXT, ITEMS), vault);
     expect(r.text).toBe('Hej, jeg hedder [PERSON_1]. [PERSON_1] svarer om formiddagen, og [PERSON_1] tager telefonen.');
   });
 
   test('two people sharing a first name stay two', () => {
     const vault = emptyVaultData();
-    const r = anonymizeWithVault(TWO_ANNAS, spansFor(TWO_ANNAS, ANNA_ITEMS), vault, 'placeholder');
+    const r = anonymizeWithVault(TWO_ANNAS, spansFor(TWO_ANNAS, ANNA_ITEMS), vault);
     expect(r.text).toBe('[PERSON_1] og [PERSON_2] kommer. [PERSON_1] tager referat, og [PERSON_3] ringer bagefter.');
   });
 
   test('replacements report the linked stand-in at the bare name\'s own position (file replacement uses these)', () => {
     const vault = emptyVaultData();
-    const r = anonymizeWithVault(TEXT, spansFor(TEXT, ITEMS), vault, 'placeholder');
+    const r = anonymizeWithVault(TEXT, spansFor(TEXT, ITEMS), vault);
     expect(r.replacements.map((rep) => [TEXT.slice(rep.start, rep.end), rep.text])).toEqual([
       ['Sebastian Gilson', '[PERSON_1]'],
       ['Sebastian', '[PERSON_1]'],

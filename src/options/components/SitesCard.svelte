@@ -77,7 +77,7 @@
 		</ul>
 		{#if snapshot.sites.length === 0}<p class="pk-fine">{t.emptyList}</p>{/if}
 
-		<SuggestedSites />
+		<SuggestedSites lang={$language} />
 	</div>
 </article>
 

@@ -133,6 +133,8 @@
 .pk-facts dd { font-weight: 600; }
 @media (max-width: 640px) {
   .pk-row { flex-wrap: wrap; }
+  /* The text gives way, so a switch or a short control stays beside its label instead of dropping below it. */
+  .pk-row > div { flex: 1 1 0; }
   .pk-links { grid-template-columns: 1fr; }
   .pk-facts { grid-template-columns: 1fr; }
 }

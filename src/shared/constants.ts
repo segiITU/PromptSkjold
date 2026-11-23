@@ -233,16 +233,14 @@ export const DEFAULT_SETTINGS: Settings = {
   // primary value-add and the storage cost is negligible.
   // "Remember across conversations" is opt-in: off unless the user switches it on.
   identityVaultEnabled: false,
-  // Conservative default — placeholder mode is what existing tests rely
-  // on and is the easiest behaviour to explain to a new user. Users who
-  // want better LLM response quality flip this to `synthetic`.
-  defaultReplacementMode: 'placeholder',
   // Existing users see no change — `dark` matches what the popup and
   // options page have always rendered.
   theme: 'dark',
   // Preserve the behavior shipped by the clipboard-interception slices:
   // users can opt out from the popup if the copy toast feels intrusive.
   clipboardInterceptEnabled: true,
+  revealOriginalsEnabled: false,
+  sendAfterReview: false,
   skipCodeBlocks: false,
   // Privacy-safe default: an explicit cancel asks what to do with the pending paste.
   cancelDetectionBehavior: 'ask',
@@ -253,7 +251,6 @@ export const DEFAULT_SETTINGS: Settings = {
   imageCheckEnabled: true,
   // Excel and PowerPoint files are not read unless the user switches this on (they can be large and slow).
   officeCheckEnabled: false,
-  syntheticLocale: 'auto',
   protectionMode: 'anonymize',
 };
 

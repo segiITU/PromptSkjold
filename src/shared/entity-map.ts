@@ -68,8 +68,8 @@ export class EntityMap {
   /**
    * Add an externally-chosen replacement string for an original value
    * without consulting the per-type counter. This is the path used when
-   * the vault has already decided the replacement (placeholder OR
-   * synthetic), so the per-conversation EntityMap should mirror the vault
+   * the vault has already decided the replacement (its placeholder), so the
+   * per-conversation EntityMap should mirror the vault
    * choice instead of generating its own placeholder.
    *
    * If `original` already has a mapping, it is replaced with the new one.

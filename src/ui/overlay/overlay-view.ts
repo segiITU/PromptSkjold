@@ -7,7 +7,7 @@
  * HTML is escaped here.
  */
 import { byteOffsetToStringIndex } from '../../shared/text-offsets';
-import { linkPartialNames, partOfReplacement } from '../../shared/person-links';
+import { linkPartialNames } from '../../shared/person-links';
 import { categoryOf, type Category } from '../../shared/design/categories';
 import type { EntityType, PiiSpan } from '../../shared/message-types';
 
@@ -178,7 +178,7 @@ export function buildOverlayView(input: ViewInput): OverlayView {
   res.forEach((m, i) => {
     const link = links.get(i);
     const value = text.slice(m.start, m.end);
-    const token = link ? partOfReplacement(tokenOf(m.type, link.full, m.span), link) : tokenOf(m.type, value, m.span);
+    const token = link ? tokenOf(m.type, link.full, m.span) : tokenOf(m.type, value, m.span);
     tokenFor.set(m, token);
     if (m.detected !== null) tokens[m.detected] = token;
   });

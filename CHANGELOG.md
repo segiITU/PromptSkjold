@@ -19,9 +19,12 @@ The first release of PromptSkjold, the Danish and English fork of Privacy Guardr
 - E-mail addresses with Danish letters (`søren@firma.dk`).
 - A password written straight after its keyword (`Adgangskoden Køkkenhave#82`), and user names and passwords inside web addresses.
 - Salary and debt amounts in GBP, NOK, SEK and CHF.
-- CVR numbers, under a new "CVR-numre" switch right after Adgangskoder. It is off by default. When on, any 8-digit number (also written `34 85 92 84`) counts as a CVR number when `cvr.`, `CVR:`, `CVR-nr.`, `cvr nr`, `CVR-nummer`, `virksomhedsnummer` or `SE-nr.` stands right before it (an "er" may sit between). The check digit is not required. It is replaced by `[CVR_1]` or a made-up number. While it is off, nothing changes.
+- CVR numbers, under a new "CVR-numre" switch right after Adgangskoder. It is off by default. When on, any 8-digit number (also written `34 85 92 84`) counts as a CVR number when `cvr.`, `CVR:`, `CVR-nr.`, `cvr nr`, `CVR-nummer`, `virksomhedsnummer` or `SE-nr.` stands right before it (an "er" may sit between). The check digit is not required. It is replaced by `[CVR_1]`. While it is off, nothing changes.
 - Names with particles such as `í`, `van der` or `de` (`Rói í Dali`) are kept as one name.
 - Lowercase text is checked too. Fewer order numbers are taken for phone numbers.
+- CPR numbers written with a dotted date (`01.01.90-1234`, `01.01.1990-1234`) or with the non-breaking hyphen, en dash or minus sign that Word and PDFs put in.
+- A bare web domain such as `ermias.ai` is no longer taken for an e-mail address.
+- Job titles, birth dates, salary, places and organisations are flagged when the text also names the person; the welcome guide now says so.
 - Only Identitet, Kontakt, Penge og id-numre and Adgangskoder are checked by default. Netværk, Steder, Organisationer and Svage signaler are off until you switch them on, and a category you have already changed keeps your choice. The list now starts with the categories that are on: Identitet, Kontakt, Penge og id-numre and Adgangskoder.
 - Known limits are listed in `docs/user/detected-categories-and-limitations.md`.
 
@@ -29,7 +32,8 @@ The first release of PromptSkjold, the Danish and English fork of Privacy Guardr
 
 - Pictures, PDFs, scanned PDFs, Word and text files are checked before they are uploaded, with built-in Danish and English OCR. Excel and PowerPoint files are checked when "Tjek Excel- og PowerPoint-filer" is on. It is off by default, and while it is off a clearly visible notice, with a warning sign and a "Slå til" button, says these files go unchecked. The picture switch is now called "Tjek billeder og scannede filer".
 - Files are recognised by their content, so a picture or document with no file type, the wrong type or another name is still checked.
-- File names are checked. A name such as `Lønseddel_Mette_Hansen_010190.pdf` is shown in the review, and a replaced copy is attached under a cleaned name.
+- File names are checked. A name such as `Lønseddel_Mette_Hansen_010190.pdf` is shown in the review, and a replaced copy is attached under a cleaned name. A single word in a file name ("clean", "scannet") is no longer taken for a name, so a harmless file attaches without a review.
+- Configuration files, scripts and source code (`.env`, `.toml`, `.sql`, `.py`, `.js` and similar) are read as text and checked, since passwords and keys tend to sit there.
 - Word, Excel and PowerPoint:
   - Headers, footers, footnotes, endnotes, comments, deleted text, the author and the company are checked along with the body.
   - Cleaned copies lose the file properties, comments, deleted text and the authors of tracked changes. Excel copies also lose their formulas.
@@ -37,24 +41,27 @@ The first release of PromptSkjold, the Danish and English fork of Privacy Guardr
 - PDF form fields and PDF comments are read and checked.
 - Blacked-out copies tolerate common OCR misreads when finding an item on the page. On synthetic test scans, items left uncovered fell from 13 of 135 to 2. If some items still cannot be found on the page, you can attach an anonymised `.txt` instead ("Vedhæft som anonymiseret tekst").
 - A picture or scan that comes out unreadable is read again, turned a quarter turn each way and upside down. Text that still cannot be read clearly (tilted, blurred, handwritten) is reported before the file is attached.
-- Replacements for Danish text use made-up Danish names, cities and organisations.
 
 ### Review and sending
 
-- One person, one replacement. "Sebastian Gilson ... Sebastian ... Gilson" becomes `[PERSON_1]` all three times, and with made-up values "Mads Askelvig ... Mads ... Askelvig". This also holds with "Husk på tværs af samtaler" on and in replaced files. A first name shared by two people in the text ("Anna Berg" and "Anna Holm") is not tied to either, and the review preview now numbers people rather than mentions.
+- One person, one replacement. "Sebastian Gilson ... Sebastian ... Gilson" becomes `[PERSON_1]` all three times. This also holds with "Husk på tværs af samtaler" on and in replaced files. A first name shared by two people in the text ("Anna Berg" and "Anna Holm") is not tied to either, and the review preview now numbers people rather than mentions.
 - A message is held, not sent, if the check cannot run. Your approval is tied to the exact text you reviewed and to the conversation, so resending, an old paste or cancelling cannot get around the review.
-- "Erstat og indsæt" on a typed message sends only once the page itself has taken the replaced text. Before, the send could fire in the same instant as the replacement, so a site whose editor had not yet caught up could send the original text; now the message is held, and your text stays in the box, if the page did not keep the replacement.
+- After the review of a typed message, nothing is sent by itself. "Erstat og indsæt" puts the replaced text in the message box and "Indsæt uændret" leaves your text; you read it and press send. That send goes out without a second review as long as the text is unchanged; the same text typed again later is reviewed again. To have the message sent straight after the review, turn on "Send med det samme efter gennemgang"; the buttons then read "Erstat og send" and "Send uændret". When sending straight away, the replaced text is only sent once the page itself has taken it.
+- Text dragged into the message box is reviewed like a paste.
+- A chat page that was open while PromptSkjold was switched off is protected as soon as you switch it on, without reloading it.
+- In the text review, clicking a finding in the list shows it in the text, which helps in a long text. The right-hand pane is called "Sådan ser den ud", and the "Markér som personoplysning" box no longer covers the review's buttons.
 - "Erstat og indsæt" is switched off, with a line saying why, when nothing in the text review is set to be replaced, and Enter does not confirm either. Before, pressing it then pasted or sent the text unchanged. "Indsæt uændret" still does that, and the button comes back as soon as one finding is set to replace again.
 - If a site changes and its message box is not found, pressing Enter in the field you are typing in is held and checked like a send. The status chip on the page says the box was taken on a guess.
 - You are warned when a box that is not checked on send, such as the box for editing an earlier message, holds personal data.
 - If the extension cannot start on a page, a chip stays on the page until you reload it.
 - The status shows when the local AI check did not cover all of the text.
 - The offer to restore original values after you copy is only shown when you actually copied, so a page script cannot trigger it.
+- "Vis originaler" on replies is off by default. Turn on "Vis originaler i svar" in the popup or on the settings page to get it.
 - Replacements made in an attached file are not revealed in replies. A reply that only quotes them gets no "Vis originaler" banner and no offer to copy the originals; a reply that also quotes replacements from pasted or typed text reveals only those.
 - A new setting, "Når der findes personoplysninger", in the popup, on the settings page and in the welcome guide: "Anonymisér" (the default) or "Kun bloker". With "Kun bloker" a paste with personal data is not inserted, a typed message is not sent and a file or picture is not attached. The review shows the findings with only a close button: nothing can be replaced or sent unchanged. Without findings everything goes through as normal.
 - In the text review you can drag the start or end of a highlight to make it larger or smaller. It snaps to whole words; hold Alt for single characters. With the keyboard, Shift+arrow moves the end and Ctrl+Shift+arrow the start of the focused highlight. A highlight cannot become empty or run into another one, and the replacement follows the new edges. Pictures and PDFs that are blacked out work as before.
 - Fixed replaced text not being inserted, or inserted at the start of the box, when you pasted into a message box that already held text and marked something in the review (ChatGPT, Claude, Gemini). It now lands where the caret was, and the earlier text is left as it was. If the page does not take the text, a message says so.
-- The "Marker som personoplysning" box no longer jumps up and down while you select text in the review. It opens once you let go of the mouse and keeps the same size whatever you select.
+- The "Markér som personoplysning" box no longer jumps up and down while you select text in the review. It opens once you let go of the mouse and keeps the same size whatever you select.
 
 ### Your own sites and built-in sites
 
@@ -83,7 +90,11 @@ The first release of PromptSkjold, the Danish and English fork of Privacy Guardr
 ### Look and feel
 
 - A new PromptSkjold interface, with new icons, bundled fonts, and the wordmark and logo on the settings page and in the welcome guide.
-- The popup shows one status instead of three: "PromptSkjold er klar" with a green light when everything is ready, or the most important problem (checks off, patterns not loaded, Local AI failed, loading or off). The model and pattern status are under "Detaljer".
+- The popup shows one status instead of three: "PromptSkjold er klar" with a green light when everything is ready, or the most important problem (checks off, patterns not loaded, Local AI failed, loading or off). The model and pattern status are under "Detaljer" on the Test tab.
+- The popup header shows only the version; the AI model is chosen under Indstillinger. When PromptSkjold is switched off, the logo and the toolbar icon turn grey on every tab.
+- The Test tab has its own category buttons, all on, so you can try what each category finds without changing your protection.
+- The settings page has an "Adfærd" section with the same switches as Indstillinger in the popup, including the main switch. The debugging section is only shown in debug mode, and the system status is shown in the interface language.
+- The welcome guide records when you accept the terms, and the popup reminds you until you have. Each category on its setup slide shows examples of what is replaced.
 - A short intro on the Beskyttelse tab, category icons in the review, Danish and English controls, and highlighted findings on the Test tab.
 
 ### For developers

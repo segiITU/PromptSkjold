@@ -44,7 +44,7 @@ test.beforeAll(async () => {
     deepDiagnostics: false,
     recordTrace: false,
   });
-  await harness.configure({ nerProvider: 'off', enabled: true, defaultReplacementMode: 'placeholder', identityVaultEnabled: false });
+  await harness.configure({ nerProvider: 'off', enabled: true, identityVaultEnabled: false });
 });
 
 test.afterAll(async () => {
@@ -102,7 +102,7 @@ async function run(site: (typeof SITES)[number], mark: boolean): Promise<string>
   await expect(page.locator('#pg-review-overlay-host')).toHaveCount(1, { timeout: 15_000 });
   await page.waitForTimeout(1600);
   if (mark) {
-    // Select the first word of the pasted text in the review and add it with "Marker som personoplysning".
+    // Select the first word of the pasted text in the review and add it with "Markér som personoplysning".
     const pane = await originalPaneBox(page);
     await page.mouse.dblclick(pane[0] + 15, pane[1] + 14);
     await page.waitForTimeout(400);

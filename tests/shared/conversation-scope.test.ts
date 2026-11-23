@@ -19,7 +19,7 @@ import type { EntityType } from '../../src/shared/message-types';
 function vaultRecord(
   placeholder: string,
   originalText: string,
-  options: { synthetic?: string; entityType?: EntityType } = {},
+  options: { entityType?: EntityType } = {},
 ): IdentityRecord {
   return {
     id: `id-${placeholder}`,
@@ -27,8 +27,6 @@ function vaultRecord(
     normalizedKey: originalText.toLowerCase(),
     entityType: options.entityType ?? 'PERSON',
     placeholder,
-    syntheticValue: options.synthetic ?? '',
-    replacementMode: 'placeholder',
     pinned: false,
     createdAt: 0,
     updatedAt: 0,
@@ -113,11 +111,8 @@ describe('the union of the three sources', () => {
     expect(scope.resolve('[PERSON_8] stays put.').deAnonText).toBe('[PERSON_8] stays put.');
   });
 
-  it('admits both forms of a record so either may be echoed back', () => {
-    const scope = buildConversationScope(sources({
-      recordTokens: ['[PERSON_7]'],
-      vault: vaultWith(vaultRecord('[PERSON_7]', 'Peter Mayer', { synthetic: 'Jordan Park' })),
-    }));
+  it('still resolves a made-up stand-in that an older version stored for the conversation', () => {
+    const scope = buildConversationScope(sources({ ledger: { 'Jordan Park': 'Peter Mayer' } }));
 
     expect(scope.resolve('Jordan Park replied.').deAnonText).toBe('Peter Mayer replied.');
   });
@@ -191,16 +186,6 @@ describe('stand-ins that came from an attached file', () => {
     expect(result.deAnonText).toBe('Sebastian Gilson skrev til [EMAIL_1].');
   });
 
-  it('withhold the other form of the same vault record too', () => {
-    const scope = buildConversationScope(sources({
-      recordTokens: ['[PERSON_3]'],
-      vault: vaultWith(vaultRecord('[PERSON_3]', 'Rói í Dali', { synthetic: 'Mads Askelvig' })),
-      withheld: ['[PERSON_3]'],
-    }));
-    expect(scope.has('Mads Askelvig')).toBe(false);
-    expect(scope.resolve('Mads Askelvig svarede.').matches).toEqual([]);
-    expect(scope.size).toBe(0);
-  });
 });
 
 describe('cheap pre-gate', () => {
@@ -213,11 +198,8 @@ describe('cheap pre-gate', () => {
     expect(scope.mightResolve('Ask [PERSON_7].')).toBe(true);
   });
 
-  it('notices a synthetic stand-in, which carries no token shape', () => {
-    const scope = buildConversationScope(sources({
-      recordTokens: ['[PERSON_7]'],
-      vault: vaultWith(vaultRecord('[PERSON_7]', 'Peter Mayer', { synthetic: 'Jordan Park' })),
-    }));
+  it('notices a stored stand-in without token shape (from an older version)', () => {
+    const scope = buildConversationScope(sources({ ledger: { 'Jordan Park': 'Peter Mayer' } }));
 
     expect(scope.mightResolve('Jordan Park replied.')).toBe(true);
   });

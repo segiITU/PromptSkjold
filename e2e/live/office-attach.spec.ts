@@ -88,7 +88,7 @@ test.beforeAll(async () => {
     deepDiagnostics: false,
     recordTrace: false,
   });
-  await harness.configure({ nerProvider: 'off', enabled: true, imageCheckEnabled: true, officeCheckEnabled: true, defaultReplacementMode: 'placeholder' });
+  await harness.configure({ nerProvider: 'off', enabled: true, imageCheckEnabled: true, officeCheckEnabled: true });
 });
 
 test.afterAll(async () => {

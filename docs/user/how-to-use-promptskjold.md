@@ -21,6 +21,8 @@ Supported beta sites:
 
 When no supported span is found, the extension allows the paste without showing the full review overlay.
 
+A message you type is checked when you press send. If something is found, the review opens. **Erstat og indsæt** (Replace and insert) puts the replaced text back in the message box, and **Indsæt uændret** (Insert unchanged) leaves your text as it is. Either way nothing is sent until you press send yourself, and that send goes out without a second review as long as you have not changed the text. To have the message sent straight after the review instead, turn on **Send med det samme efter gennemgang** under Indstillinger in the popup.
+
 ## Anonymise or Block Only
 
 Under **Når der findes personoplysninger** (When personal data is found), in the popup, on the options page and in the welcome guide, you choose what a finding leads to:
@@ -52,10 +54,6 @@ If you attach several files at once, the first is checked straight away and the 
 
 If a file cannot be read, or only part of it could be checked, a dialog titled "Image could not be checked" or "File could not be fully checked" says why and lets you attach it anyway or leave it out. Pages beyond the limits in [Detected Categories And Limitations](detected-categories-and-limitations.md) are not checked, and the dialog says so.
 
-## Language of Replacements
-
-In realistic mode, personal data is replaced by invented values. Under **Language of replacements** in the options you can choose Danish, English, or **Match the text** (the default). Danish replacements use invented names, towns and organisations. They are chosen to be unlikely to match a real person or company, but this is not guaranteed. Numbers are generic and count up, so each person stays distinguishable: for example a CPR number becomes `123456-7890`, then `123456-7891`; a phone number `+45 12345678`; a postcode `1234`.
-
 ## Placeholders
 
 Accepted spans are replaced with typed placeholders such as:
@@ -76,7 +74,7 @@ For repeated false positives, use the extension settings to add allowlist entrie
 
 ## Restoration
 
-On supported chat pages, PromptSkjold watches model responses for placeholders and restores known originals locally where supported. Restoration depends on the local placeholder or vault record still being available. If the model rewrites a placeholder heavily, restoration may be incomplete.
+On supported chat pages, PromptSkjold can show the original values in model responses that contain placeholders. Turn on **Vis originaler i svar** (Show originals in replies) under Indstillinger in the popup to get a **Vis originaler** button on such replies; it is off by default. The originals are shown only on your screen. Restoration depends on the local placeholder or vault record still being available. If the model rewrites a placeholder heavily, restoration may be incomplete.
 
 Replacements made in an attached file are not restored in replies. Only replacements from text you pasted or typed are offered by **Vis originaler** (Reveal originals) and by the offer to copy with originals.
 

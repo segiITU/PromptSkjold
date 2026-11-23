@@ -43,8 +43,8 @@ export const SLIDES: Record<SlideId, { title: Text; body: Text }> = {
 
 /** The limits notice shown on the first slide. */
 export const LIMITS: Text = {
-  da: 'PromptSkjold er et hjælpeværktøj, ikke en garanti. Det kan overse personoplysninger eller markere oplysninger ved en fejl. Det erstatter hverken din egen vurdering eller en manuel gennemgang, før du sender.',
-  en: 'PromptSkjold is an aid, not a guarantee. It can miss personal data or flag the wrong thing, and it does not replace your own judgement or a manual review before you send.',
+  da: 'PromptSkjold er et hjælpeværktøj til at identificere, blokere og anonymisere persondata, inden de bliver sendt til en AI-chatbot, og bruges på eget ansvar. Det kan overse personoplysninger eller markere oplysninger ved en fejl. Ved at bruge denne applikation er du indforstået med, at det hverken erstatter din egen vurdering eller en manuel gennemgang, før du sender tekst eller dokumenter til en AI-chatbot.',
+  en: 'PromptSkjold is an aid for identifying, blocking and anonymising personal data before it is sent to an AI chatbot, and it is used at your own risk. It can miss personal data or flag the wrong thing. By using this application, you accept that it does not replace your own judgement or a manual review before you send text or documents to an AI chatbot.',
 };
 
 export const UI: Record<string, Text> = {
@@ -63,18 +63,20 @@ export const UI: Record<string, Text> = {
   modeBlock: { da: 'Kun bloker', en: 'Block only' },
   modeBlockHint: { da: 'Stop indsættelsen, beskeden eller filen, og vis kun, hvad der blev fundet.', en: 'Stop the paste, the message or the file and only show what was found.' },
   flagTitle: { da: 'Hvad skal markeres?', en: 'What should be flagged?' },
-  replaceLanguage: { da: 'Sprog i erstatningsteksten', en: 'Language of replacements' },
-  replaceAuto: { da: 'Samme sprog som teksten', en: 'Match the text' },
-  replaceDa: { da: 'Dansk', en: 'Danish' },
-  replaceEn: { da: 'Engelsk', en: 'English' },
+  flagContext: {
+    da: 'Stilling, fødselsdato, løn, steder og organisationer markeres, når de står i samme tekst som et navn eller en anden oplysning, der peger på en bestemt person.',
+    en: 'Job titles, birth dates, salary, places and organisations are flagged when they appear in the same text as a name or another detail that points to a specific person.',
+  },
+  flagExamples: { da: 'Eksempler på, hvad der erstattes', en: 'Examples of what is replaced' },
+  flagBecomes: { da: 'bliver til', en: 'becomes' },
   pinTitle: { da: 'Tip: fastgør PromptSkjold', en: 'Tip: pin PromptSkjold' },
   pinBody: {
     da: 'Klik på puslespilsikonet i browserens værktøjslinje og derefter på tegnestiften ud for PromptSkjold, så det altid er lige ved hånden.',
     en: "Click the puzzle-piece icon in the browser's toolbar and choose the pin next to PromptSkjold so it is always at hand.",
   },
-  demoFound: { da: '5 følsomme oplysninger fundet', en: '5 sensitive items found' },
+  demoFound: { da: '4 følsomme oplysninger fundet', en: '4 sensitive items found' },
   demoButton: { da: 'Erstat og indsæt', en: 'Replace & paste' },
-  demoReplaced: { da: '5 oplysninger erstattet', en: '5 items replaced' },
+  demoReplaced: { da: '4 oplysninger erstattet', en: '4 items replaced' },
   demoLabel: { da: 'Eksempel på en besked før og efter anonymisering', en: 'Example message before and after anonymisation' },
   termsLabel: {
     da: 'Jeg forstår, at jeg bruger PromptSkjold på eget ansvar, og accepterer vilkårene.',
@@ -93,25 +95,24 @@ export const UI: Record<string, Text> = {
 
 /**
  * The demo sentence, split so the same text can be shown plain, with the found
- * items marked, and with them replaced. `ph` is the placeholder the item gets.
+ * items marked, and with them replaced. `ph` is the placeholder the item gets. Checked against the real
+ * detector: it finds exactly these items, with these spans, and nothing else.
  */
 export type DemoPart = { t: string; ph?: string };
 export const DEMO: Record<Lang, DemoPart[]> = {
   da: [
     { t: 'Hej, jeg hedder ' }, { t: 'Sebastian Gilson', ph: '[PERSON_1]' },
     { t: ', og jeg er ' }, { t: 'AI-udvikler', ph: '[JOB_TITLE_1]' },
-    { t: ' hos ' }, { t: 'ermias.ai', ph: '[EMAIL_1]' },
     { t: '. Mit CPR-nummer er ' }, { t: '121212-1212', ph: '[CPR_1]' },
-    { t: ', og jeg tjener omkring ' }, { t: '100 kr.', ph: '[FINANCIAL_INFO_1]' },
+    { t: ', og jeg tjener ' }, { t: '100 kr.', ph: '[FINANCIAL_INFO_1]' },
     { t: ' om måneden – heraf bruger jeg 20 kr. om måneden på lakrids.' },
   ],
   en: [
     { t: 'Hi, my name is ' }, { t: 'Sebastian Gilson', ph: '[PERSON_1]' },
     { t: ', and I am an ' }, { t: 'AI developer', ph: '[JOB_TITLE_1]' },
-    { t: ' at ' }, { t: 'ermias.ai', ph: '[EMAIL_1]' },
     { t: '. My CPR number is ' }, { t: '121212-1212', ph: '[CPR_1]' },
-    { t: ', and I earn about ' }, { t: '100 kr.', ph: '[FINANCIAL_INFO_1]' },
-    { t: ' a month – of which I spend 20 kr. a month on liquorice.' },
+    { t: ', and I earn ' }, { t: '100 kr.', ph: '[FINANCIAL_INFO_1]' },
+    { t: ' a month – of which I spend 20 kr. a month on sweets.' },
   ],
 };
 
@@ -122,14 +123,21 @@ export const EXTERNAL_LINKS = {
   ermias: 'https://ermias.ai',
 } as const;
 
-/** The categories offered on the last slide, with what each covers. */
-export const FLAG_GROUPS: Array<{ id: GroupName; label: Text; covers: Text }> = [
-  { id: 'Identity', label: { da: 'Navne og identitet', en: 'Names and identity' }, covers: { da: 'navne, brugernavne, ID-dokumenter, fødselsdato, stilling', en: 'names, usernames, ID documents, birth date, job title' } },
-  { id: 'Contact', label: { da: 'Kontaktoplysninger', en: 'Contact details' }, covers: { da: 'e-mailadresser, telefonnumre, adresser', en: 'email addresses, phone numbers, addresses' } },
-  { id: 'Financial', label: { da: 'Økonomi og CPR-numre', en: 'Money and CPR numbers' }, covers: { da: 'kortnumre, IBAN-numre, kontonumre, CPR-numre, løn', en: 'card numbers, IBANs, account numbers, CPR numbers, salary' } },
-  { id: 'Password', label: { da: 'Adgangskoder og nøgler', en: 'Passwords and keys' }, covers: { da: 'adgangskoder, API-nøgler, tokens', en: 'passwords, API keys, tokens' } },
-  { id: 'Company', label: { da: 'CVR-numre', en: 'CVR numbers' }, covers: { da: 'virksomheders CVR-numre, når der står CVR ved', en: 'Danish company numbers, when labelled CVR' } },
-  { id: 'Location', label: { da: 'Steder', en: 'Places' }, covers: { da: 'byer og lande', en: 'towns and countries' } },
-  { id: 'Network', label: { da: 'Netværk', en: 'Network' }, covers: { da: 'IP-adresser', en: 'IP addresses' } },
-  { id: 'Organization', label: { da: 'Organisationer', en: 'Organisations' }, covers: { da: 'virksomheder og arbejdspladser', en: 'companies and workplaces' } },
+/** A detected value and the placeholder it becomes. */
+export type FlagExample = { v: string; ph: string };
+
+/**
+ * The categories offered on the setup slide, with what each covers and examples of what PromptSkjold
+ * replaces. Every example was checked against the real detector (pattern rules and the local AI model) in
+ * an ordinary Danish sentence: keep it that way when adding one.
+ */
+export const FLAG_GROUPS: Array<{ id: GroupName; label: Text; covers: Text; examples: FlagExample[] }> = [
+  { id: 'Identity', label: { da: 'Navne og identitet', en: 'Names and identity' }, covers: { da: 'navne, brugernavne, ID-dokumenter, fødselsdato, stilling', en: 'names, usernames, ID documents, birth date, job title' }, examples: [{ v: 'Mette Hansen', ph: '[PERSON_1]' }, { v: 'mette_h88', ph: '[USERNAME_1]' }, { v: '204516873', ph: '[ID_DOCUMENT_1]' }, { v: '14.03.1985', ph: '[BIRTH_DATE_1]' }, { v: 'sygeplejerske', ph: '[JOB_TITLE_1]' }] },
+  { id: 'Contact', label: { da: 'Kontaktoplysninger', en: 'Contact details' }, covers: { da: 'e-mailadresser, telefonnumre, adresser', en: 'email addresses, phone numbers, addresses' }, examples: [{ v: 'mette.hansen@mail.dk', ph: '[EMAIL_1]' }, { v: '+45 20 12 34 56', ph: '[PHONE_1]' }, { v: 'Nyropsgade 30, 2. sal, 1780 København V', ph: '[ADDRESS_1]' }] },
+  { id: 'Financial', label: { da: 'Økonomi og CPR-numre', en: 'Money and CPR numbers' }, covers: { da: 'kortnumre, IBAN-numre, kontonumre, CPR-numre, løn', en: 'card numbers, IBANs, account numbers, CPR numbers, salary' }, examples: [{ v: '4111 1111 1111 1111', ph: '[CREDIT_CARD_1]' }, { v: 'DK50 0040 0440 1162 43', ph: '[IBAN_1]' }, { v: '0012345678', ph: '[BANK_ACCOUNT_1]' }, { v: '010190-1234', ph: '[CPR_1]' }, { v: '42.000 kr.', ph: '[FINANCIAL_INFO_1]' }] },
+  { id: 'Password', label: { da: 'Adgangskoder og nøgler', en: 'Passwords and keys' }, covers: { da: 'adgangskoder, API-nøgler, tokens', en: 'passwords, API keys, tokens' }, examples: [{ v: 'Sommer2024!', ph: '[PASSWORD_1]' }, { v: 'sk-live-7fK29xQpL3mZ8vR1', ph: '[PASSWORD_2]' }] },
+  { id: 'Company', label: { da: 'CVR-numre', en: 'CVR numbers' }, covers: { da: 'virksomheders CVR-numre, når der står CVR ved', en: 'Danish company numbers, when labelled CVR' }, examples: [{ v: '12345678', ph: '[CVR_1]' }] },
+  { id: 'Location', label: { da: 'Steder', en: 'Places' }, covers: { da: 'byer og lande', en: 'towns and countries' }, examples: [{ v: 'Odense', ph: '[LOCATION_1]' }, { v: 'Aalborg', ph: '[LOCATION_2]' }] },
+  { id: 'Network', label: { da: 'Netværk', en: 'Network' }, covers: { da: 'IP-adresser', en: 'IP addresses' }, examples: [{ v: '192.168.1.20', ph: '[IP_ADDRESS_1]' }] },
+  { id: 'Organization', label: { da: 'Organisationer', en: 'Organisations' }, covers: { da: 'virksomheder og arbejdspladser', en: 'companies and workplaces' }, examples: [{ v: 'Novo Nordisk', ph: '[ORGANIZATION_1]' }, { v: 'Region Syddanmark', ph: '[ORGANIZATION_2]' }] },
 ];

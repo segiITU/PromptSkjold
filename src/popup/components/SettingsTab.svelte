@@ -1,10 +1,10 @@
 <script lang="ts">
 	import type { Writable } from 'svelte/store';
 	import type { FeedbackCounts } from '../popup-model.svelte';
-	import type { NerModelKey, Settings } from '../../shared/message-types';
+	import type { Settings } from '../../shared/message-types';
 	import type { NerModelChoice } from '../../shared/constants';
 	import type { LanguagePreference } from '../../shared/i18n/core';
-	import { chooseLanguage, languagePreference, tr } from '../../shared/i18n/store';
+	import { chooseLanguage, languagePreference, tr, trn } from '../../shared/i18n/store';
 	import Toggle from './Toggle.svelte';
 	import Segmented from './Segmented.svelte';
 	import LegalCard from './LegalCard.svelte';
@@ -14,15 +14,17 @@
 		minConfidence,
 		debug,
 		clipboardInterceptEnabled,
-		nerModel,
+		revealOriginalsEnabled,
+		sendAfterReview,
 		nerModelChoice,
 		nerModelChoices,
 		sensitivityMode,
 		feedbackCounts,
-		mappingCount,
 		setMinConfidence,
 		setDebug,
 		setClipboardInterceptEnabled,
+		setRevealOriginalsEnabled,
+		setSendAfterReview,
 		setNerModelChoice,
 		openOptions,
 		openIssueReport,
@@ -37,15 +39,17 @@
 		minConfidence: Writable<number>;
 		debug: Writable<boolean>;
 		clipboardInterceptEnabled: Writable<boolean>;
-		nerModel: Writable<NerModelKey>;
+		revealOriginalsEnabled: Writable<boolean>;
+		sendAfterReview: Writable<boolean>;
 		nerModelChoice: Writable<string>;
 		nerModelChoices: readonly NerModelChoice[];
 		sensitivityMode: Writable<Settings['sensitivityMode']>;
 		feedbackCounts: Writable<FeedbackCounts>;
-		mappingCount: Writable<number>;
 		setMinConfidence: (value: number) => Promise<void>;
 		setDebug: (enabled: boolean) => Promise<void>;
 		setClipboardInterceptEnabled: (enabled: boolean) => Promise<void>;
+		setRevealOriginalsEnabled: (enabled: boolean) => Promise<void>;
+		setSendAfterReview: (enabled: boolean) => Promise<void>;
 		setNerModelChoice: (value: string) => Promise<void>;
 		openOptions: () => void;
 		openIssueReport: () => void;
@@ -81,7 +85,7 @@
 			<div><span class="pk-label">{$tr('set.model')}</span><span class="pk-meta">{$tr('set.modelMeta')}</span></div>
 			<select class="pk-select model" aria-label={$tr('set.model')} value={$nerModelChoice} onchange={(event) => setNerModelChoice(event.currentTarget.value)}>
 				{#each nerModelChoices as choice (choice.value)}
-					<option value={choice.value}>{choice.label}</option>
+					<option value={choice.value}>{choice.label.replace('Danish/English', $tr('common.daEn'))}</option>
 				{/each}
 			</select>
 		</div>
@@ -90,6 +94,10 @@
 	<article class="pk-card">
 		<CardHeading title={$tr('set.behavior')} />
 		<div class="pk-row"><div><span class="pk-label">{$tr('set.copy')}</span><span class="pk-meta">{$tr('set.copyMeta')}</span></div><Toggle size="sm" checked={$clipboardInterceptEnabled} onchange={(checked) => setClipboardInterceptEnabled(checked)} label={$tr('set.copy')} /></div>
+		<div class="pk-divider"></div>
+		<div class="pk-row"><div><span class="pk-label">{$tr('set.reveal')}</span><span class="pk-meta">{$tr('set.revealMeta')}</span></div><Toggle size="sm" checked={$revealOriginalsEnabled} onchange={(checked) => setRevealOriginalsEnabled(checked)} label={$tr('set.reveal')} /></div>
+		<div class="pk-divider"></div>
+		<div class="pk-row"><div><span class="pk-label">{$tr('set.sendAfter')}</span><span class="pk-meta">{$tr('set.sendAfterMeta')}</span></div><Toggle size="sm" checked={$sendAfterReview} onchange={(checked) => setSendAfterReview(checked)} label={$tr('set.sendAfter')} /></div>
 		<div class="pk-divider"></div>
 		<div class="pk-row"><div><span class="pk-label">{$tr('set.debug')}</span><span class="pk-meta">{$tr('set.debugMeta')}</span></div><Toggle size="sm" checked={$debug} onchange={(checked) => setDebug(checked)} label={$tr('set.debug')} /></div>
 		<div class="pk-divider"></div>
@@ -110,9 +118,9 @@
 
 	<article class="pk-card">
 		<CardHeading title={$tr('set.maint')} />
-		<button type="button" class="pk-link-row" onclick={clearFeedback}><span class="pk-label">{$tr('set.clearFeedback')}</span><span class="pk-right">{$tr('set.corrections', { n: $feedbackCounts.confirmed })}{@html chevron}</span></button>
+		<button type="button" class="pk-link-row" onclick={clearFeedback}><span class="pk-label">{$tr('set.clearFeedback')}</span><span class="pk-right">{$trn('set.corrections', $feedbackCounts.confirmed)}{@html chevron}</span></button>
 		<div class="pk-divider"></div>
-		<button type="button" class="pk-link-row" onclick={clearMappings}><span class="pk-label">{$tr('set.clearMappings')}</span><span class="pk-right">{$tr('vault.saved', { n: $mappingCount })}{@html chevron}</span></button>
+		<button type="button" class="pk-link-row" onclick={clearMappings}><span><span class="pk-label">{$tr('set.clearMappings')}</span><span class="pk-meta">{$tr('set.clearMappingsMeta')}</span></span><span class="pk-right">{@html chevron}</span></button>
 	</article>
 
 	<article class="pk-card">
@@ -125,11 +133,9 @@
 	</article>
 
 	<LegalCard {openPrivacyPolicy} {openTermsOfUse} {openImpressum} />
-	<p class="pk-fine version">{$tr('set.version', { model: $nerModel })}</p>
 </div>
 
 <style>
 	.head, .ticks { display: flex; justify-content: space-between; align-items: center; }
 	.model { width: auto; max-width: 190px; padding: 6px 10px; font-size: 13px; }
-	.version { text-align: center; padding: 2px 0 6px; }
 </style>

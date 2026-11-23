@@ -49,9 +49,12 @@ test('three slides: how it works, sites, setup; language switch and Done', async
 
   await expect(page.getByRole('heading', { name: 'Sådan beskytter PromptSkjold dig' })).toBeVisible();
   await expect(page.getByText(/scannede PDF/).first()).toBeVisible(); // images and scans are named from the start
-  await expect(page.getByText(/ikke en garanti/)).toBeVisible();
+  await expect(page.getByText(/hjælpeværktøj til at identificere/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Næste' })).toBeDisabled(); // terms not accepted yet
+  const acceptedAt = () => page.evaluate(async () => (await chrome.storage.local.get('pg_onboarding')).pg_onboarding?.termsAcceptedAt);
+  expect(await acceptedAt()).toBeUndefined(); // opening the guide is not accepting the terms
   await page.getByRole('checkbox').check();
+  await expect.poll(acceptedAt).toEqual(expect.any(Number));
   await page.getByRole('button', { name: 'Næste' }).click();
 
   await expect(page.getByRole('heading', { name: 'Vælg, hvilke sider der skal beskyttes' })).toBeVisible();
@@ -84,16 +87,15 @@ test('the setup controls change the real settings', async () => {
 
   await page.getByRole('switch', { name: 'Tjek billeder og scannede filer' }).click();
   await page.getByRole('switch', { name: 'Organisationer' }).click();
-  await page.getByLabel('Sprog i erstatningsteksten').selectOption('da');
 
   await expect
     .poll(async () =>
       page.evaluate(async () => {
         const stored = (await chrome.storage.local.get('pg_settings')).pg_settings;
-        return [stored.imageCheckEnabled, stored.groupsEnabled.Organization, stored.syntheticLocale];
+        return [stored.imageCheckEnabled, stored.groupsEnabled.Organization];
       }),
     )
-    .toEqual([false, true, 'da']);
+    .toEqual([false, true]);
   await page.close();
 });
 

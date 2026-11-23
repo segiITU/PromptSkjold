@@ -1,10 +1,9 @@
 import type { Replacement } from './anonymizer';
-import type { IdentityVaultData, ReplacementMode, updateRecord } from './identity-vault';
-import type { SyntheticLocale } from './language';
+import type { IdentityVaultData, updateRecord } from './identity-vault';
 import type { PiiSpan } from './message-types';
 
 export type VaultOperation =
-  | { kind: 'anonymize'; text: string; spans: PiiSpan[]; mode: ReplacementMode; locale: SyntheticLocale }
+  | { kind: 'anonymize'; text: string; spans: PiiSpan[] }
   | { kind: 'update'; id: string; patch: Parameters<typeof updateRecord>[2] }
   | { kind: 'delete'; id: string }
   | { kind: 'clear-unpinned' }

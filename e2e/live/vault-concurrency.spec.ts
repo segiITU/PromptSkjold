@@ -43,7 +43,7 @@ test('separate extension pages allocate concurrently without losing identities o
     expect(new Set(vault.records.map(record => record.placeholder)).size).toBe(2);
     expect(vault.counters.PERSON).toBe(2);
 
-    // An independently exported vault may have allocated the same ID, token and synthetic value.
+    // An independently exported vault may have allocated the same ID and token.
     const collision = { ...vault.records[0], originalText: 'Cedar Fictional', normalizedKey: 'cedar fictional' };
     const imported = await second.evaluate(async (record) => {
       const response = await chrome.runtime.sendMessage({ type: 'VAULT_OPERATION', payload: {
@@ -59,8 +59,6 @@ test('separate extension pages allocate concurrently without losing identities o
     expect(new Set(imported.vault.records.map(record => record.id)).size).toBe(3);
     const cedar = imported.vault.records.find(record => record.originalText === 'Cedar Fictional')!;
     expect(cedar.placeholder).not.toBe(collision.placeholder);
-    expect(cedar.syntheticValue).toBe('');
-    expect(cedar.replacementMode).toBe('placeholder');
     for (const original of vault.records) {
       expect(imported.vault.records.find(record => record.id === original.id)).toEqual(original);
     }

@@ -875,7 +875,8 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     } else {
       void scheduleOffscreenIdleUnload();
     }
-    void updateActiveTabIcon();
+    // The main switch changes every tab's icon, not just the one in front.
+    void updateAllTabIcons();
   }
 });
 
@@ -883,6 +884,20 @@ async function updateActiveTabIcon(): Promise<void> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (tab) {
     await updateIcon(tab);
+  }
+}
+
+async function updateAllTabIcons(): Promise<void> {
+  try {
+    const settings = await loadSettings();
+    // The icon a tab without its own falls back to: grey while PromptSkjold is switched off, else the manifest's.
+    const defaultIcon = chrome.runtime.getManifest().action?.default_icon as Record<string, string> | undefined;
+    const fallback = settings.enabled ? defaultIcon : INACTIVE_ICON_PATHS;
+    if (fallback) await chrome.action.setIcon({ path: fallback });
+    const tabs = await chrome.tabs.query({});
+    await Promise.all(tabs.map((tab) => updateIcon(tab).catch(() => undefined)));
+  } catch {
+    // Icons are cosmetic; a tab that has closed meanwhile is no error.
   }
 }
 

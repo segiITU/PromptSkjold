@@ -46,7 +46,7 @@ test.beforeAll(async () => {
     deepDiagnostics: false,
     recordTrace: false,
   });
-  await harness.configure({ nerProvider: 'off', enabled: true, imageCheckEnabled: true, defaultReplacementMode: 'placeholder' });
+  await harness.configure({ nerProvider: 'off', enabled: true, imageCheckEnabled: true });
 });
 
 test.afterAll(async () => {
@@ -148,32 +148,6 @@ test('Markdown and JSON files are checked, and JSON stays valid after replacemen
   expect(parsed.antal).toBe(3);
   expect(JSON.stringify(parsed)).not.toContain('140692-1234');
   expect(JSON.stringify(parsed)).not.toContain('mikkel.rask@mail.dk');
-});
-
-test('realistic mode on a Danish file uses generic numbers', async () => {
-  const page = harness.page;
-  // Identities this test has not stored before: a stored record keeps the mode it was made in.
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pg-attach-'));
-  const note = path.join(dir, 'brev.txt');
-  fs.writeFileSync(note, 'Hej, min CPR er 150575-2345, og telefon 33 44 55 66. Min mail er anna.berg@mail.dk.\n');
-  await harness.configure({ defaultReplacementMode: 'synthetic' });
-  try {
-    await page.reload();
-    await page.waitForSelector('#up', { state: 'attached' });
-    await page.waitForTimeout(1500);
-    await page.setInputFiles('#up', note);
-    await expect(page.locator('#pg-review-overlay-host')).toHaveCount(1, { timeout: 15_000 });
-    await clickExtensionShadowControl(page, '#pg-review-overlay-host', { id: 'pg-confirm-btn' });
-    await expect.poll(() => received.length, { timeout: 15_000 }).toBe(1);
-    const text = received[0].bytes.toString('utf8');
-    expect(text).toMatch(/123456-78\d\d/);
-    expect(text).toMatch(/\+45 1234\d{4}/);
-    expect(text).not.toContain('150575-2345');
-    expect(text).not.toContain('33 44 55 66');
-    expect(text).not.toMatch(/\+1 \(555\)|555-/);
-  } finally {
-    await harness.configure({ defaultReplacementMode: 'placeholder' });
-  }
 });
 
 test('Escape in the review leaves the file out', async () => {

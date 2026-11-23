@@ -10,6 +10,8 @@
 	import LegalCard from './LegalCard.svelte';
 	import MaintenanceCard from './MaintenanceCard.svelte';
 	import ProtectionStatusCard from './ProtectionStatusCard.svelte';
+	import { onMount } from 'svelte';
+	import { openOnboarding, termsAccepted } from '../../shared/onboarding-storage';
 
 	let {
 		protection,
@@ -26,9 +28,22 @@
 		openTermsOfUse: () => void;
 		openImpressum: () => void;
 	} = $props();
+
+	// Until the terms in the welcome guide are accepted, say so here (protection itself is not held back).
+	let accepted = $state(true);
+	onMount(() => {
+		void termsAccepted().then((value) => (accepted = value)).catch(() => undefined);
+	});
 </script>
 
 <div class="pk-stack">
+	{#if !accepted}
+		<div class="pk-notice" role="status">
+			<strong>{$tr('pp.termsTitle')}</strong>
+			<span>{$tr('pp.termsText')}</span>
+			<button type="button" class="pk-btn pk-btn-outline pk-btn-sm" onclick={() => void openOnboarding()}>{$tr('pp.termsOpen')}</button>
+		</div>
+	{/if}
 	<p class="pk-fine intro">{$tr('pp.intro')}</p>
 	<AddSiteBanner />
 	<ProtectionStatusCard
@@ -51,10 +66,8 @@
 	/>
 	<IdentityVaultCard
 		memoryEnabled={vault.memoryEnabled}
-		consistentReplacementMode={vault.consistentReplacementMode}
 		mappingCount={vault.mappingCount}
 		setMemoryEnabled={vault.setMemoryEnabled}
-		setReplacementMode={vault.setReplacementMode}
 		openVaultOptions={vault.openVaultOptions}
 	/>
 	<MaintenanceCard restoreDefaults={categories.restoreDefaults} clearMappings={vault.clearMappings} />

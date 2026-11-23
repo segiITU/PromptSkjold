@@ -1,10 +1,9 @@
 import { anonymizeWithVault } from '../shared/anonymizer';
-import { partOfReplacement } from '../shared/person-links';
 import { placeholder } from '../shared/constants';
 import { ENTITY_TYPES, type EntityType, type PiiSpan } from '../shared/message-types';
 import {
-  activeReplacement, deleteRecord, dropExpiredRecords, isIdentityRecord, loadIdentityVault, normalizeKey, saveIdentityVault,
-  updateRecord, type IdentityRecord, type IdentityVaultData,
+  deleteRecord, dropExpiredRecords, isIdentityRecord, loadIdentityVault, normalizeKey, saveIdentityVault,
+  toRecord, updateRecord, type IdentityRecord, type IdentityVaultData,
 } from '../shared/identity-vault';
 import { byteOffsetToStringIndex, stringIndexToByteOffset } from '../shared/text-offsets';
 import type { VaultOperation, VaultOperationResponse, VaultOperationResult } from '../shared/vault-client';
@@ -37,12 +36,6 @@ function reconcile(data: IdentityVaultData): void {
     ids.add(record.id);
     if (used.has(record.placeholder)) record.placeholder = nextPlaceholder(data, record.entityType, used);
     used.add(record.placeholder);
-    if (record.syntheticValue && used.has(record.syntheticValue)) {
-      // Conflicting imported synthetic values cannot be restored unambiguously. Keep the distinct token.
-      record.syntheticValue = '';
-      record.replacementMode = 'placeholder';
-    }
-    if (record.syntheticValue) used.add(record.syntheticValue);
   }
 }
 
@@ -64,8 +57,6 @@ function assertSpans(text: string, spans: PiiSpan[]): void {
 function assertPatch(patch: Parameters<typeof updateRecord>[2]): void {
   if (!patch || typeof patch !== 'object' ||
       (patch.entityType !== undefined && !ENTITY_TYPES.includes(patch.entityType)) ||
-      (patch.replacementMode !== undefined && patch.replacementMode !== 'placeholder' && patch.replacementMode !== 'synthetic') ||
-      (patch.syntheticValue !== undefined && typeof patch.syntheticValue !== 'string') ||
       (patch.pinned !== undefined && typeof patch.pinned !== 'boolean') ||
       (patch.notes !== undefined && typeof patch.notes !== 'string')) throw new Error('Invalid identity update.');
 }
@@ -84,18 +75,11 @@ export function createVaultOperationExecutor(
       let result: VaultOperationResult = { vault };
       switch (operation?.kind) {
         case 'anonymize': {
-          if (typeof operation.text !== 'string' || !['placeholder', 'synthetic'].includes(operation.mode) ||
-              !['da', 'en'].includes(operation.locale)) throw new Error('Invalid identity request.');
+          if (typeof operation.text !== 'string') throw new Error('Invalid identity request.');
           assertSpans(operation.text, operation.spans);
-          const anonymized = anonymizeWithVault(operation.text, operation.spans, vault, operation.mode, undefined, operation.locale);
-          // New synthetic values can also collide with a custom/imported replacement. Use the token in that case.
-          reconcile(vault);
-          const rendered = (index: number): string => {
-            const whole = activeReplacement(anonymized.recordsTouched[index], operation.mode);
-            const link = anonymized.links[index];
-            // A bare first or last name of a person named in full gets that person's stand-in (or its matching part).
-            return link ? partOfReplacement(whole, link) : whole;
-          };
+          const anonymized = anonymizeWithVault(operation.text, operation.spans, vault);
+          // A bare first or last name of a person named in full gets that person's placeholder.
+          const rendered = (index: number): string => anonymized.recordsTouched[index].placeholder;
           const replacements = anonymized.replacements.map((replacement, index) => ({ ...replacement, text: rendered(index) }));
           let text = '';
           let cursor = 0;
@@ -104,14 +88,7 @@ export function createVaultOperationExecutor(
             cursor = replacement.end;
           }
           text += operation.text.slice(cursor);
-          result = { vault, text, replacements, entries: anonymized.recordsTouched.map((record, index) => {
-            const link = anonymized.links[index];
-            const token = rendered(index);
-            // A made-up first or last name leads back to the person's own first or last name.
-            return link && token !== activeReplacement(record, operation.mode)
-              ? [token, operation.text.slice(replacements[index].start, replacements[index].end)]
-              : [activeReplacement(record, operation.mode), record.originalText];
-          }) };
+          result = { vault, text, replacements, entries: anonymized.recordsTouched.map((record) => [record.placeholder, record.originalText]) };
           break;
         }
         case 'update': {
@@ -121,10 +98,6 @@ export function createVaultOperationExecutor(
           const type = operation.patch.entityType ?? record.entityType;
           if (vault.records.some(r => r.id !== record.id && r.entityType === type && r.normalizedKey === record.normalizedKey)) {
             throw new Error('This identity already exists in the selected category.');
-          }
-          if (operation.patch.syntheticValue && vault.records.some(r => r.id !== record.id &&
-              (r.syntheticValue === operation.patch.syntheticValue || r.placeholder === operation.patch.syntheticValue))) {
-            throw new Error('This replacement is already used by another identity.');
           }
           updateRecord(vault, operation.id, operation.patch);
           break;
@@ -153,7 +126,7 @@ export function createVaultOperationExecutor(
           const keys = new Set(vault.records.map(r => `${r.entityType}::${r.normalizedKey}`));
           let imported = 0;
           for (const value of data.records as IdentityRecord[]) {
-            const record = { ...value, normalizedKey: normalizeKey(value.originalText) };
+            const record = toRecord({ ...value, normalizedKey: normalizeKey(value.originalText) });
             const key = `${record.entityType}::${record.normalizedKey}`;
             if (keys.has(key)) continue;
             keys.add(key);

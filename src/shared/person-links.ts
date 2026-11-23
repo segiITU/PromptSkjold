@@ -2,8 +2,7 @@ import type { EntityType } from './message-types';
 
 /**
  * One person, one stand-in. A text that names "Sebastian Gilson" and later just "Sebastian" or "Gilson" is
- * about one person, so the bare name gets the same placeholder ([PERSON_1]) or the matching part of the same
- * made-up name ("Mads Askelvig" ... "Mads").
+ * about one person, so the bare name gets the same placeholder ([PERSON_1]).
  *
  * Deliberately narrow, to avoid tying two people together:
  * - only within the spans of one text (the full name must be in the same text);
@@ -64,15 +63,4 @@ export function linkPartialNames(spans: readonly NameSpan[]): Map<number, NameLi
     links.set(index, { full, ...at });
   });
   return links;
-}
-
-/** The part of a full name's replacement that stands for the bare mention. */
-export function partOfReplacement(replacement: string, link: NameLink): string {
-  // A placeholder names the whole person: the bare mention gets the same one.
-  if (/^\[[A-Z_]+_\d+\]$/.test(replacement)) return replacement;
-  const words = nameTokens(replacement);
-  if (words.length <= 1) return replacement;
-  if (link.tokenIndex === 0) return words[0];
-  if (link.tokenIndex === link.tokenCount - 1) return words[words.length - 1];
-  return words.length === link.tokenCount ? words[link.tokenIndex] : words[words.length - 1];
 }

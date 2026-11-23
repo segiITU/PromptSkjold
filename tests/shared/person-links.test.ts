@@ -1,4 +1,4 @@
-import { linkPartialNames, partOfReplacement } from '../../src/shared/person-links';
+import { linkPartialNames } from '../../src/shared/person-links';
 import type { EntityType } from '../../src/shared/message-types';
 
 const span = (text: string, entity_type: EntityType = 'PERSON') => ({ text, entity_type });
@@ -42,19 +42,5 @@ describe('linkPartialNames', () => {
   test('only PERSON spans take part', () => {
     const links = linkPartialNames([span('Sebastian Gilson'), span('Gilson', 'ORGANIZATION')]);
     expect(links.size).toBe(0);
-  });
-});
-
-describe('partOfReplacement', () => {
-  test('a placeholder stands for the whole person, so a bare name gets the same placeholder', () => {
-    expect(partOfReplacement('[PERSON_1]', { full: 'Sebastian Gilson', tokenIndex: 1, tokenCount: 2 })).toBe('[PERSON_1]');
-  });
-
-  test('a made-up name gives its own first or last name', () => {
-    expect(partOfReplacement('Mads Askelvig', { full: 'Sebastian Gilson', tokenIndex: 0, tokenCount: 2 })).toBe('Mads');
-    expect(partOfReplacement('Mads Askelvig', { full: 'Sebastian Gilson', tokenIndex: 1, tokenCount: 2 })).toBe('Askelvig');
-    expect(partOfReplacement('Mads Askelvig', { full: 'Sebastian Bjørn Gilson', tokenIndex: 2, tokenCount: 3 })).toBe('Askelvig');
-    expect(partOfReplacement('Mads Askelvig', { full: 'Sebastian Bjørn Gilson', tokenIndex: 1, tokenCount: 3 })).toBe('Askelvig');
-    expect(partOfReplacement('Mads Ole Askelvig', { full: 'Sebastian Bjørn Gilson', tokenIndex: 1, tokenCount: 3 })).toBe('Ole');
   });
 });

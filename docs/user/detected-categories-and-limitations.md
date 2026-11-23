@@ -26,6 +26,10 @@ Supported beta sites:
 
 Groups that are off by default can be switched on in the popup or on the options page. Low-signal categories can be noisy, so they are best left off unless you need them.
 
+Job titles, birth dates, salary, places and organisations are details about a person rather than ways to identify one. They are flagged when the same text also contains a name or another direct identifier (an e-mail address, a phone number, a CPR number and so on). "Jeg tjener 42.000 kr. om måneden" on its own is therefore not flagged, while "Mette Hansen tjener 42.000 kr. om måneden" is.
+
+CPR numbers are found written as `010190-1234`, `010190 1234`, `010190.1234`, with a dotted date (`01.01.90-1234`, `01.01.1990-1234`), and with the non-breaking hyphen, en dash or minus sign that Word and PDFs often use. Ten digits without a separator (`0101901234`) need a CPR word nearby.
+
 ## CVR Numbers
 
 Danish company (CVR) numbers are only looked for when **CVR-numre** is switched on. Any 8-digit number, also written as four pairs (`34 85 92 84`), counts as a CVR number when one of these words stands right before it on the same line, in upper or lower case:
@@ -36,7 +40,7 @@ Danish company (CVR) numbers are only looked for when **CVR-numre** is switched 
 
 An `er`, `nr.` or a colon may sit between the word and the number (`cvr er 48295748`). The CVR check digit is not required: a number that passes it (weights 2, 7, 6, 5, 4, 3, 2, 1; the sum divisible by 11) only gets a higher confidence. A CVR number written without one of these words is not found.
 
-It becomes `[CVR_1]`, or a made-up number such as `12345674`. While the switch is off, these numbers are treated exactly as before: they are not flagged, and not taken for phone numbers.
+It becomes `[CVR_1]`. While the switch is off, these numbers are treated exactly as before: they are not flagged, and not taken for phone numbers.
 
 ## What Pattern Detection Handles Best
 
@@ -57,7 +61,8 @@ When file review is turned on (options, "Check images and PDFs"), these limits a
 | Word (`.docx`) | Body text | 15 MB. |
 | Excel (`.xlsx`) | Text and numbers in every sheet, row by row | 15 MB. Changed cells become plain text and the original value is removed from the file. |
 | PowerPoint (`.pptx`) | Slide text, speaker notes, SmartArt text | 15 MB. |
-| Plain text: txt, csv, tsv, md, markdown, log, json, xml, html, htm, yaml, yml, ini, eml, vcf, ics | The text | 5 MB. |
+| Plain text: txt, csv, tsv, md, markdown, log, json, xml, html, htm, yaml, yml, ini, eml, vcf, ics, and any other `text/*` type | The text | 5 MB. |
+| Configuration, scripts and source code: env (also `.env`), conf, cfg, config, toml, properties, sql, tex, py, js, mjs, cjs, ts, jsx, tsx, java, kt, cs, go, rb, php, rs, swift, c, h, cpp, hpp, r, scala, sh, bash, zsh, ps1, bat, cmd | The text | 5 MB. |
 
 **Not read** (the file is passed on without a check): OpenDocument files, old Office files (`.doc`, `.xls`, `.ppt`), `.rtf`, `.heic`, `.tiff`, archives, and any other type. Word headers, footers, footnotes and comments, Excel and PowerPoint comments and charts, and the author and title stored inside Office files are also not read.
 

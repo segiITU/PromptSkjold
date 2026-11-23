@@ -165,7 +165,7 @@ describe('SubmitInterceptor', () => {
     expect(callbacks.onPiiDetected).toHaveBeenCalled();
   });
 
-  it('replaces the composer text with the anonymized text and then sends', async () => {
+  it('replaces the composer text with the anonymized text and does not send it', async () => {
     start();
     textarea.value = 'Email peter@example.com now';
     mockDetection([EMAIL_SPAN]);
@@ -176,7 +176,65 @@ describe('SubmitInterceptor', () => {
     await new Promise((r) => setTimeout(r, 400));
 
     expect(textarea.value).toBe('Email [EMAIL_1] now');
+    expect(sendClicks).not.toHaveBeenCalled();
+  });
+
+  it("lets the user's own send of the approved text through without a second review", async () => {
+    start();
+    textarea.value = 'Email peter@example.com now';
+    mockDetection([EMAIL_SPAN]);
+    enter();
+    await flush();
+    interceptor!.submitReplaced('Email Jordan Park now');
+    await new Promise((r) => setTimeout(r, 400));
+    (chrome.runtime.sendMessage as jest.Mock).mockClear();
+
+    expect(enter().defaultPrevented).toBe(false);
+    sendButton.click();
     expect(sendClicks).toHaveBeenCalledTimes(1);
+    expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('uses up an approval with its send: the same text typed again later is reviewed again', async () => {
+    const callbacks = start();
+    textarea.value = 'Email peter@example.com now';
+    mockDetection([EMAIL_SPAN]);
+    enter();
+    await flush();
+    interceptor!.keepOriginal();
+    expect(enter().defaultPrevented).toBe(false);
+    // The form submit belonging to the same send also passes.
+    sendButton.click();
+    expect(sendClicks).toHaveBeenCalledTimes(1);
+
+    (callbacks.onPiiDetected as jest.Mock).mockClear();
+    jest.useFakeTimers({ now: Date.now() + 5_000 });
+    try {
+      const again = enter();
+      expect(again.defaultPrevented).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+    await flush();
+    expect(callbacks.onPiiDetected).toHaveBeenCalled();
+  });
+
+  it('reviews again when the approved text is edited before sending', async () => {
+    const callbacks = start();
+    textarea.value = 'Email peter@example.com now';
+    mockDetection([EMAIL_SPAN]);
+    enter();
+    await flush();
+    interceptor!.submitReplaced('Email [EMAIL_1] now');
+    await new Promise((r) => setTimeout(r, 400));
+    (callbacks.onPiiDetected as jest.Mock).mockClear();
+
+    textarea.value = 'Email [EMAIL_1] now, or peter@example.com';
+    const event = enter();
+    await flush();
+    expect(event.defaultPrevented).toBe(true);
+    expect(callbacks.onPiiDetected).toHaveBeenCalled();
+    expect(sendClicks).not.toHaveBeenCalled();
   });
 
   it('keeps the text and does not send when the review is abandoned', async () => {
@@ -347,7 +405,7 @@ describe('SubmitInterceptor', () => {
     expect(sendClicks).not.toHaveBeenCalled();
   });
 
-  describe('after "Replace" on a typed message', () => {
+  describe('after "Replace" on a typed message, with "Send med det samme" on', () => {
     // A rich editor (ProseMirror, Quill) or a framework keeps its own copy of the draft and learns about a DOM
     // edit a moment later. The site's send reads that copy, not the DOM.
     const pageWithLaggingState = (syncDelay: 'microtask' | 'timer', revertTo?: string) => {
@@ -368,6 +426,7 @@ describe('SubmitInterceptor', () => {
 
     it('sends only after the page has taken the replaced text', async () => {
       const callbacks = start();
+      interceptor!.setSendAfterReview(true);
       textarea.value = 'Email peter@example.com now';
       const sent = pageWithLaggingState('microtask');
       mockDetection([EMAIL_SPAN]);
@@ -383,6 +442,7 @@ describe('SubmitInterceptor', () => {
 
     it('does not send when the page puts the original text back', async () => {
       const callbacks = start();
+      interceptor!.setSendAfterReview(true);
       textarea.value = 'Email peter@example.com now';
       const sent = pageWithLaggingState('timer', 'Email peter@example.com now');
       mockDetection([EMAIL_SPAN]);
@@ -398,6 +458,7 @@ describe('SubmitInterceptor', () => {
 
     it('does not send when the insert did not change the message box', async () => {
       const callbacks = start();
+      interceptor!.setSendAfterReview(true);
       textarea.value = 'Email peter@example.com now';
       adapter.insertText = jest.fn();
       mockDetection([EMAIL_SPAN]);
@@ -410,6 +471,34 @@ describe('SubmitInterceptor', () => {
       expect(sendClicks).not.toHaveBeenCalled();
       expect(callbacks.onError).toHaveBeenCalled();
     });
+  });
+
+  it('"Indsæt uændret" leaves the message in the box, and the user’s own send goes through unreviewed', async () => {
+    start();
+    textarea.value = 'Email peter@example.com now';
+    mockDetection([EMAIL_SPAN]);
+    enter();
+    await flush();
+    interceptor!.keepOriginal();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(sendClicks).not.toHaveBeenCalled();
+    expect(textarea.value).toBe('Email peter@example.com now');
+    (chrome.runtime.sendMessage as jest.Mock).mockClear();
+
+    expect(enter().defaultPrevented).toBe(false);
+    expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('"Indsæt uændret" sends right away with "Send med det samme" on', async () => {
+    start();
+    interceptor!.setSendAfterReview(true);
+    textarea.value = 'Email peter@example.com now';
+    mockDetection([EMAIL_SPAN]);
+    enter();
+    await flush();
+    interceptor!.keepOriginal();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(sendClicks).toHaveBeenCalledTimes(1);
   });
 
   it('does nothing when disabled', () => {

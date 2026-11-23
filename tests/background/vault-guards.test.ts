@@ -47,7 +47,7 @@ describe('vault retention', () => {
       async () => structuredClone(stored),
       async (next) => { stored = structuredClone(next); },
     );
-    const result = await execute({ kind: 'anonymize', text: 'New Name', spans: [span('New Name')], mode: 'placeholder', locale: 'en' });
+    const result = await execute({ kind: 'anonymize', text: 'New Name', spans: [span('New Name')] });
     expect(result.text).toBe('[PERSON_2]');
     expect(stored.records.map((r) => r.originalText)).toEqual(['New Name']);
   });
@@ -81,7 +81,7 @@ describe('who may change the vault', () => {
   test('a content script may ask for new replacements', async () => {
     const respond = jest.fn();
     handleVaultMessage(
-      { type: 'VAULT_OPERATION', payload: { kind: 'anonymize', text: 'Alice', spans: [span('Alice')], mode: 'placeholder', locale: 'en' } },
+      { type: 'VAULT_OPERATION', payload: { kind: 'anonymize', text: 'Alice', spans: [span('Alice')] } },
       contentScript,
       respond,
     );

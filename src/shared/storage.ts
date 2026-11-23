@@ -92,6 +92,9 @@ function normalizeBlocklist(raw: unknown): BlocklistEntry[] {
 function normalizeSettings(raw: unknown): Settings {
   const candidate = raw && typeof raw === 'object' ? raw as Partial<Settings> : {};
   const settings = { ...DEFAULT_SETTINGS, ...candidate };
+  // Made-up replacement values ("Opdigtet") were removed; drop their old settings.
+  delete (settings as Record<string, unknown>).defaultReplacementMode;
+  delete (settings as Record<string, unknown>).syntheticLocale;
   if (typeof settings.minConfidence !== 'number' || settings.minConfidence <= 0 || settings.minConfidence > 1) {
     settings.minConfidence = DEFAULT_SETTINGS.minConfidence;
   }
@@ -109,12 +112,6 @@ function normalizeSettings(raw: unknown): Settings {
   if (settings.sensitivityMode !== 'global' && settings.sensitivityMode !== 'individual') {
     settings.sensitivityMode = 'global';
   }
-  if (
-    settings.defaultReplacementMode !== 'placeholder' &&
-    settings.defaultReplacementMode !== 'synthetic'
-  ) {
-    settings.defaultReplacementMode = DEFAULT_SETTINGS.defaultReplacementMode;
-  }
   if (typeof settings.identityVaultEnabled !== 'boolean') {
     settings.identityVaultEnabled = DEFAULT_SETTINGS.identityVaultEnabled;
   }
@@ -123,6 +120,12 @@ function normalizeSettings(raw: unknown): Settings {
   }
   if (typeof settings.clipboardInterceptEnabled !== 'boolean') {
     settings.clipboardInterceptEnabled = DEFAULT_SETTINGS.clipboardInterceptEnabled;
+  }
+  if (typeof settings.sendAfterReview !== 'boolean') {
+    settings.sendAfterReview = DEFAULT_SETTINGS.sendAfterReview;
+  }
+  if (typeof settings.revealOriginalsEnabled !== 'boolean') {
+    settings.revealOriginalsEnabled = DEFAULT_SETTINGS.revealOriginalsEnabled;
   }
   settings.groupsEnabled = normalizeGroupsEnabled(candidate.groupsEnabled, candidate.groupDefaultsVersion);
   settings.groupDefaultsVersion = GROUP_DEFAULTS_VERSION;
@@ -143,9 +146,6 @@ function normalizeSettings(raw: unknown): Settings {
   }
   if (typeof settings.autoWarmLocalAiOnActiveSupportedPage !== 'boolean') {
     settings.autoWarmLocalAiOnActiveSupportedPage = DEFAULT_SETTINGS.autoWarmLocalAiOnActiveSupportedPage;
-  }
-  if (settings.syntheticLocale !== 'auto' && settings.syntheticLocale !== 'da' && settings.syntheticLocale !== 'en') {
-    settings.syntheticLocale = DEFAULT_SETTINGS.syntheticLocale;
   }
   if (typeof settings.imageCheckEnabled !== 'boolean') {
     settings.imageCheckEnabled = DEFAULT_SETTINGS.imageCheckEnabled;

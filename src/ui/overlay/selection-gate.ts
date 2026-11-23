@@ -1,5 +1,5 @@
 /**
- * Decides when a text selection in the review reaches the "Marker som personoplysning" dialog.
+ * Decides when a text selection in the review reaches the "Markér som personoplysning" dialog.
  *
  * `selectionchange` fires on every mouse move of a drag. Passing each half-made selection on made the dialog
  * close and reopen (replaying its entrance) whenever the selection went empty and back, and resize with every

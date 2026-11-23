@@ -46,6 +46,11 @@ describe('fileKind', () => {
     ['kontakt.vcf', 'text/vcard', 'text'],
     ['side.html', 'text/html', 'text'],
     ['config.yml', '', 'text'],
+    ['.env', '', 'text'],
+    ['settings.toml', '', 'text'],
+    ['query.sql', '', 'text'],
+    ['deploy.py', 'text/x-python', 'text'],
+    ['README', 'text/x-readme', 'text'],
     ['a.xlsx', 'application/vnd.ms-excel', 'xlsx'],
     ['old.xls', 'application/vnd.ms-excel', null],
   ])('%s', (name, type, kind) => {

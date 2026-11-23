@@ -116,7 +116,7 @@ describe('resolveText — mangled (variant) placeholders', () => {
   });
 });
 
-describe('resolveText — synthetic echoes', () => {
+describe('resolveText — literal keys (made-up stand-ins from older versions)', () => {
   test('matches synthetic value as a whole word', () => {
     const map = new EntityMap();
     map.addExternal('Jordan Park', 'John Doe');
@@ -130,7 +130,7 @@ describe('resolveText — synthetic echoes', () => {
       matchText: 'Jordan Park',
       originalText: 'John Doe',
       styleKey: 'misc',
-      kind: 'synthetic',
+      kind: 'literal',
     });
     expect(deAnonText).toBe('I spoke with John Doe yesterday.');
   });
@@ -187,7 +187,7 @@ describe('resolveText — overlap precedence', () => {
       map,
     );
     expect(matches).toHaveLength(2);
-    expect(matches.map((m) => m.kind)).toEqual(['placeholder', 'synthetic']);
+    expect(matches.map((m) => m.kind)).toEqual(['placeholder', 'literal']);
     expect(deAnonText).toBe('Hi David and John Doe.');
   });
 });

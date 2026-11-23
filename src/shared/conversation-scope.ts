@@ -27,7 +27,6 @@
  */
 
 import { EntityMap } from './entity-map';
-import { augmentEntityMap } from './entity-map-augment';
 import type { IdentityVaultData } from './identity-vault';
 import { resolveText, type ResolveResult } from './placeholder-resolver';
 import { hasPotentialPlaceholderShape } from './placeholder-variants';
@@ -103,11 +102,7 @@ export function buildConversationScope(sources: ScopeSources): ConversationScope
   const { vault, vaultEnabled } = sources;
 
   // Records that came with their own originals, plus this session's ledger.
-  // `augmentEntityMap` adds the vault's other form for any record present
-  // here, so a model echoing the synthetic where the placeholder was sent
-  // still resolves.
-  const carried: StoredEntityMap = { ...sources.recordOriginals, ...sources.ledger };
-  const scoped: StoredEntityMap = augmentEntityMap(carried, vault, vaultEnabled).toStored();
+  const scoped: StoredEntityMap = { ...sources.recordOriginals, ...sources.ledger };
 
   // Tokens filed under this conversation resolve through the vault, which is
   // the sole source of originals for records in the current shape.
@@ -129,15 +124,15 @@ export function buildConversationScope(sources: ScopeSources): ConversationScope
     if (!tolerant.has(key)) strictOnly.add(key);
   }
 
-  for (const token of withheldForms(sources.withheld ?? [], vault, vaultEnabled)) {
+  for (const token of withheldForms(sources.withheld ?? [])) {
     delete scoped[token];
     strictOnly.delete(token);
   }
 
   const entityMap = new EntityMap(scoped);
   const options = strictOnly.size > 0 ? { strictOnly } : {};
-  // Synthetic stand-ins carry no placeholder shape, so the cheap gate has to
-  // look for them literally. Longest first is irrelevant here — one hit is
+  // Keys without a placeholder shape (made-up stand-ins kept from older
+  // versions) are looked for literally. Longest first is irrelevant here — one hit is
   // the whole answer.
   const literalKeys = Object.keys(scoped).filter((key) => !key.startsWith('['));
 
@@ -150,30 +145,15 @@ export function buildConversationScope(sources: ScopeSources): ConversationScope
   };
 }
 
-/** Every form of the withheld tokens: each one, plus both forms of the vault record it belongs to. */
-function withheldForms(tokens: Iterable<string>, vault: IdentityVaultData, vaultEnabled: boolean): Set<string> {
-  const forms = new Set<string>();
-  for (const token of tokens) {
-    forms.add(token);
-    if (!vaultEnabled) continue;
-    const record = vault.records.find(
-      (candidate) => candidate.placeholder === token || candidate.syntheticValue === token,
-    );
-    if (!record) continue;
-    forms.add(record.placeholder);
-    if (record.syntheticValue) forms.add(record.syntheticValue);
-  }
-  return forms;
+/** The withheld tokens (each record has one form: its placeholder). */
+function withheldForms(tokens: Iterable<string>): Set<string> {
+  return new Set(tokens);
 }
 
 /**
- * Register both forms of the vault record `token` belongs to.
- *
- * A record's placeholder and its synthetic stand-in name the same identity,
- * and a model may echo back either regardless of which was sent, so admitting
- * one admits both. Does nothing when the vault is off or does not know the
- * token — with no original there is nothing to reveal, which is the correct
- * outcome rather than a gap.
+ * Register the vault record `token` belongs to. Does nothing when the vault
+ * is off or does not know the token — with no original there is nothing to
+ * reveal, which is the correct outcome rather than a gap.
  */
 function addVaultForms(
   into: StoredEntityMap,
@@ -183,11 +163,8 @@ function addVaultForms(
 ): void {
   if (!vaultEnabled || into[token] !== undefined) return;
 
-  const record = vault.records.find(
-    (candidate) => candidate.placeholder === token || candidate.syntheticValue === token,
-  );
+  const record = vault.records.find((candidate) => candidate.placeholder === token);
   if (!record) return;
 
   into[record.placeholder] = record.originalText;
-  if (record.syntheticValue) into[record.syntheticValue] = record.originalText;
 }

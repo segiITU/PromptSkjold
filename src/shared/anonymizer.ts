@@ -1,15 +1,8 @@
 import type { PiiSpan } from './message-types';
 import { EntityMap } from './entity-map';
 import { byteOffsetToStringIndex } from './text-offsets';
-import { linkPartialNames, partOfReplacement, type NameLink } from './person-links';
-import type { SyntheticLocale } from './language';
-import {
-  type IdentityVaultData,
-  type IdentityRecord,
-  type ReplacementMode,
-  upsertEntity,
-  activeReplacement,
-} from './identity-vault';
+import { linkPartialNames, type NameLink } from './person-links';
+import { type IdentityVaultData, type IdentityRecord, upsertEntity } from './identity-vault';
 
 /** One substitution, as positions (string indices) in the original text. */
 export interface Replacement {
@@ -93,10 +86,7 @@ export function anonymize(
 
 /**
  * Vault-aware anonymisation. Looks up each detected span in the vault
- * (creating a new record on miss) and emits the canonical replacement —
- * either the typed placeholder or a realistic synthetic value, depending
- * on the record's per-record `replacementMode` (with `defaultMode` as
- * fallback).
+ * (creating a new record on miss) and emits the record's typed placeholder.
  *
  * Cross-session/cross-provider consistency is achieved naturally: the
  * vault is shared across all conversations and providers in
@@ -110,17 +100,13 @@ export function anonymize(
  * @param originalText — text to anonymise.
  * @param spans — detected PII spans, non-overlapping, sorted or unsorted.
  * @param vaultData — current vault state. Mutated in place; caller saves.
- * @param defaultMode — replacement mode to use for records that don't
- *   have an explicit `replacementMode` (effectively "global default").
  * @param existingMap — conversation-scoped EntityMap to extend.
  */
 export function anonymizeWithVault(
   originalText: string,
   spans: PiiSpan[],
   vaultData: IdentityVaultData,
-  defaultMode: ReplacementMode,
   existingMap?: EntityMap,
-  locale?: SyntheticLocale,
 ): VaultAnonymizeResult {
   const entityMap = existingMap || new EntityMap();
   const recordsTouched: IdentityRecord[] = [];
@@ -145,14 +131,12 @@ export function anonymizeWithVault(
 
     const link = links.get(index);
     linkList.push(link ?? null);
-    const { record } = upsertEntity(vaultData, link ? { ...span, text: link.full } : span, Date.now(), defaultMode, locale);
+    const { record } = upsertEntity(vaultData, link ? { ...span, text: link.full } : span, Date.now());
     recordsTouched.push(record);
 
-    const whole = activeReplacement(record, defaultMode);
-    const replacement = link ? partOfReplacement(whole, link) : whole;
+    // A bare first or last name of a person named in full gets that person's placeholder.
+    const replacement = record.placeholder;
     if (!link) entityMap.addExternal(replacement, record.originalText);
-    // A made-up first or last name on its own leads back to the person's own first or last name.
-    else if (replacement !== whole) entityMap.addExternal(replacement, span.text);
     result += replacement;
     replacements.push({ start, end, text: replacement });
     cursor = end;

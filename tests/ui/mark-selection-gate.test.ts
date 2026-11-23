@@ -3,7 +3,7 @@ import path from 'node:path';
 import { createSelectionGate } from '../../src/ui/overlay/selection-gate';
 
 /**
- * Regression: the "Marker som personoplysning" dialog jumped up and down while text was being selected in the
+ * Regression: the "Markér som personoplysning" dialog jumped up and down while text was being selected in the
  * review. Every selectionchange during a mouse drag pushed the half-made selection into the dialog: it was
  * unmounted and mounted again (replaying its rise-in animation) each time the selection went empty and back,
  * and its height followed the length of the live snippet, so its bottom-anchored top edge moved with every

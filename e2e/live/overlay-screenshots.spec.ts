@@ -44,7 +44,7 @@ test.beforeAll(async () => {
     deepDiagnostics: false,
     recordTrace: false,
   });
-  await harness.configure({ nerProvider: 'off', enabled: true, imageCheckEnabled: true, defaultReplacementMode: 'placeholder' });
+  await harness.configure({ nerProvider: 'off', enabled: true, imageCheckEnabled: true });
   const options = await harness.context.newPage();
   await options.goto(`chrome-extension://${harness.extensionId}/options/options.html`);
   await options.close();

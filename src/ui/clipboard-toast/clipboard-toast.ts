@@ -2,7 +2,7 @@
  * PromptSkjold — Clipboard Toast (Shadow DOM)
  *
  * Non-blocking notification surfaced after the user copies text that
- * contains resolvable placeholders or synthetic-mode echoes. Offers a
+ * contains resolvable placeholders. Offers a
  * single "Replace with originals" action; ignoring auto-dismisses after
  * ~6 seconds (paused while the pointer hovers the toast).
  *

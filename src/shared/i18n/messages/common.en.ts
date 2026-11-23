@@ -18,6 +18,7 @@ export const enCommon: Record<keyof typeof daCommon, string> = {
   'common.loading': 'Loading …',
   'common.disclaimer':
     'PromptSkjold is an aid and can miss things or flag the wrong thing. Always read the text through before you send it.',
+  'common.daEn': 'Danish/English',
   'common.aiNotice':
     'The check uses a local AI model on your device. It can miss things or flag the wrong thing, so read the text through before you send it.',
   'common.confidence': 'Confidence {p} %',

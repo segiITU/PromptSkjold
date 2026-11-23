@@ -26,21 +26,13 @@
 	const tone = (t: string) => (t === 'ok' ? '' : t === 'danger' ? 'bad' : 'off');
 </script>
 
-<!-- One status: "PromptSkjold er klar" when all is well, otherwise the most important problem. The parts sit
-     behind "Detaljer" (works with keyboard and touch, unlike a tooltip). -->
+<!-- One status: "PromptSkjold er klar" when all is well, otherwise the most important problem. The parts are
+     listed under Test (StatusDetails). -->
 <div class="status" role="group" aria-label={$tr('st.label')}>
 	<span class={['pk-pill', tone(status.tone)]} role="status" aria-live="polite" title={status.details.join(' · ')}>
 		<span class={['pk-dot', tone(status.tone)]}></span>
 		{status.label}
 	</span>
-	<details class="more">
-		<summary>{$tr('st.details')}</summary>
-		<ul>
-			<li>{status.details[0]}</li>
-			<li title={$nerStatus.title}>{status.details[1]}</li>
-			<li title={$wasmStatus.title}>{status.details[2]}</li>
-		</ul>
-	</details>
 </div>
 
 <p class="pk-fine" role="note">{$tr('common.aiNotice')}</p>
@@ -74,8 +66,4 @@
 
 <style>
 	.status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-	.more { font-size: 12px; color: var(--ink-3); }
-	.more summary { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-	.more ul { margin: 4px 0 0; padding-left: 16px; }
-	.more[open] { flex-basis: 100%; }
 </style>

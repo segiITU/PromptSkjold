@@ -24,6 +24,15 @@ export function nameForDetection(stem: string): string {
   return stem.replace(/_/g, ' ');
 }
 
+/**
+ * The findings in a file name worth a review. A name has no sentence around it, so the local AI model easily takes
+ * a lone word ("clean", "scannet", "rapport") for a person or a place. Such single-word guesses are dropped; findings
+ * of the pattern rules (CPR, e-mail, phone ...) and model findings of more than one word ("Mette Hansen") stay.
+ */
+export function nameFindings(spans: PiiSpan[]): PiiSpan[] {
+  return spans.filter((span) => span.source !== 'ner' || /\s/.test(span.text.trim()));
+}
+
 /** A review of a file's name and its text together, and the way back from the overlay's answers. */
 export interface JoinedReview {
   text: string;

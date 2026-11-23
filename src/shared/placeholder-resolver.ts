@@ -3,7 +3,7 @@
  *
  * Pure module mapping `(text, entityMap)` to a unified set of resolvable
  * matches plus a fully de-anonymised string. Single source of truth for
- * placeholder + synthetic-echo matching used by:
+ * placeholder matching used by:
  *
  *   - the de-anon banner (highlight + reveal overlay + copy button)
  *   - the clipboard interceptor (trigger gate + Replace round-trip)
@@ -27,20 +27,19 @@ export interface ResolverMatch {
   start: number;
   /** Exclusive end offset in the input text. */
   end: number;
-  /** Substring as it appears in the input text (mangled or canonical or
-   *  synthetic). */
+  /** Substring as it appears in the input text (mangled or canonical, or a
+   *  literal key). */
   matchText: string;
   /** Resolved original value the match should be replaced with. */
   originalText: string;
   /** Lowercased entity-type label suitable as a CSS class suffix. For
    *  placeholder matches this is derived from the bracketed type; for
-   *  synthetic matches the entity-map layer does not currently track type
-   *  so we fall back to `'misc'`. */
+   *  literal matches the entity-map layer does not track type, so `'misc'`. */
   styleKey: string;
-  /** Discriminator on what was matched: a typed placeholder or a synthetic
-   *  stand-in. Useful for tests and for surfaces that want to render the two
-   *  kinds differently. */
-  kind: 'placeholder' | 'synthetic';
+  /** Discriminator on what was matched: a typed placeholder, or a key
+   *  without placeholder shape matched literally (made-up stand-ins kept
+   *  from older versions). */
+  kind: 'placeholder' | 'literal';
 }
 
 export interface ResolveResult {
@@ -50,9 +49,8 @@ export interface ResolveResult {
 }
 
 /** Returns true when a string is a strict canonical placeholder
- *  (`[PERSON_3]`, `[BANK_ACCOUNT_2]` …). The vault path also stores
- *  synthetic values as EntityMap keys; we need to distinguish them so the
- *  resolver picks the right matching strategy per key. */
+ *  (`[PERSON_3]`, `[BANK_ACCOUNT_2]` …). Older conversations may also hold
+ *  keys without that shape; the resolver matches those literally. */
 function isPlaceholderKey(key: string): boolean {
   return parsePlaceholder(key) !== null;
 }
@@ -83,21 +81,20 @@ export interface ResolveOptions {
    * because it was seen unaltered on the page carries no evidence that this
    * conversation ever used it, so `person 7` in ordinary prose must not
    * resolve against it. Such keys are matched literally instead, on a
-   * whole-word boundary, like a synthetic value.
+   * whole-word boundary.
    */
   strictOnly?: ReadonlySet<string>;
 }
 
 /**
- * Resolve every placeholder + synthetic-echo present in `text` against
+ * Resolve every placeholder present in `text` against
  * `entityMap`. Pass order:
  *
  *   1. Tolerant placeholder pass (canonical + mangled variants), gated by
  *      the entity map's known canonical placeholders. Highest precedence.
- *   2. Literal pass over the remaining keys — synthetic values, and any
- *      placeholder restricted to strict form by `options.strictOnly`.
- *      Whole-word boundary, longest-needle-first so "Jordan Park" wins over
- *      "Jordan" if both were ever mapped. Matches that overlap a pass-1
+ *   2. Literal pass over the remaining keys — keys without placeholder
+ *      shape, and any placeholder restricted to strict form by
+ *      `options.strictOnly`. Whole-word boundary, longest-needle-first. Matches that overlap a pass-1
  *      match are dropped.
  *
  * Returned matches are sorted by `start` and are non-overlapping, so a
@@ -134,9 +131,8 @@ export function resolveText(
     });
   }
 
-  // Pass 2 — literal echoes: synthetic values, plus placeholders held to
-  // strict form. Sort longest-key first so that "Jordan Park" is matched
-  // before "Jordan" when both happen to be mapped.
+  // Pass 2 — literal keys, plus placeholders held to strict form. Longest
+  // key first, so a longer key wins over a shorter one it contains.
   const literalEntries = entityMap
     .entries()
     .filter(([key]) => !isTolerant(key))
@@ -159,7 +155,7 @@ export function resolveText(
         matchText: key,
         originalText: original,
         styleKey: parsed ? parsed.type.toLowerCase() : 'misc',
-        kind: parsed ? 'placeholder' : 'synthetic',
+        kind: parsed ? 'placeholder' : 'literal',
       });
       // Re-anchor past the inserted region so we don't loop on zero-width
       // matches if the needle were ever empty (defensive).

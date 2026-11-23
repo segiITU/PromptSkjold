@@ -142,12 +142,16 @@ test('with nothing set to be replaced, the confirm button is off and Enter does 
   expect(await reviewElement(page, 'pg-nothing-selected')).toBeNull();
 });
 
-test('"Indsæt uændret" still sends the unchanged message when nothing is set to be replaced', async () => {
+test('"Indsæt uændret" leaves the unchanged message for the user to send when nothing is set to be replaced', async () => {
   const page = harness.page;
   await openTypedReview(page);
   await clickOverlayElement(page, 'pk-mk');
   await expect.poll(async () => (await reviewElement(page, 'pg-confirm-btn'))?.['aria-disabled']).toBe('true');
   await clickOverlayElement(page, 'pk-btn-outline');
+  await expect(page.locator('#pg-review-overlay-host')).toHaveCount(0);
+  await page.waitForTimeout(500);
+  expect(sent).toEqual([]);
+  await page.press('#prompt-textarea', 'Enter');
   await expect.poll(() => sent.length, { timeout: 10_000 }).toBe(1);
   expect(sent[0]).toContain('anna.berg@syntetisk-firma.test');
 });
