@@ -19,6 +19,17 @@ static EMAIL_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\b[\p{L}\p{N}._%+\-]+@[\p{L}\p{N}.\-]+\.\p{L}{2,}\b").unwrap()
 });
 
+// An address written out to dodge filters: "mette (at) gmail (dot) com", "mette [at] gmail.com",
+// "mette(snabel-a)firma.dk". Only the bracketed forms; a bare "at" is too common in English.
+static EMAIL_OBFUSCATED_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"(?i)\b[\p{L}\p{N}._%+\-]+[ \t\x{a0}]*[(\[][ \t\x{a0}]*(?:at|snabel-a)[ \t\x{a0}]*[)\]][ \t\x{a0}]*",
+        r"[\p{L}\p{N}\-]+(?:(?:[ \t\x{a0}]*[(\[][ \t\x{a0}]*(?:dot|punktum|prik)[ \t\x{a0}]*[)\]][ \t\x{a0}]*|\.)[\p{L}\p{N}\-]+)*",
+        r"(?:[ \t\x{a0}]*[(\[][ \t\x{a0}]*(?:dot|punktum|prik)[ \t\x{a0}]*[)\]][ \t\x{a0}]*|\.)\p{L}{2,}\b",
+    ))
+    .unwrap()
+});
+
 static PHONE_RE: LazyLock<Regex> = LazyLock::new(|| {
     // Phones need structural cues so bare digit runs (years, IDs) don't match.
     // Separators never include newlines, so digits on adjacent lines don't pair up.
@@ -51,10 +62,10 @@ static CPR_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\b(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])\d{2}[ \t\x{a0}\-.\x{2010}-\x{2015}\x{2212}]\d{4}\b").unwrap()
 });
 
-// CPR written with a dotted date (DD.MM.YY-SSSS or DD.MM.YYYY-SSSS). Only a dash may join the date and the
-// serial, so a date followed by a time or another number ("01.02.24 1430") is not taken for one.
+// CPR written with a dotted or slashed date (DD.MM.YY-SSSS, DD/MM/YYYY-SSSS). Only a dash may join the date and
+// the serial, so a date followed by a time or another number ("01.02.24 1430") is not taken for one.
 static CPR_DOTTED_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\b(?:0[1-9]|[12]\d|3[01])\.(?:0[1-9]|1[0-2])\.(?:19|20)?\d{2}[\-\x{2010}-\x{2015}\x{2212}]\d{4}\b").unwrap()
+    Regex::new(r"\b(?:0[1-9]|[12]\d|3[01])(?:\.(?:0[1-9]|1[0-2])\.|/(?:0[1-9]|1[0-2])/)(?:19|20)?\d{2}[\-\x{2010}-\x{2015}\x{2212}]\d{4}\b").unwrap()
 });
 
 static CPR_BARE_RE: LazyLock<Regex> = LazyLock::new(|| {
@@ -110,7 +121,8 @@ static IPV6_RE: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 static IBAN_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\b[A-Z]{2}\d{2}[ \t\x{a0}]?[\dA-Z]{4}[ \t\x{a0}]?(?:[\dA-Z]{4}[ \t\x{a0}]?){1,7}[\dA-Z]{1,4}\b")
+    // Lowercase too ("dk5000400440116243"); the mod-97 check keeps ordinary words out.
+    Regex::new(r"(?i)\b[A-Z]{2}\d{2}[ \t\x{a0}]?[\dA-Z]{4}[ \t\x{a0}]?(?:[\dA-Z]{4}[ \t\x{a0}]?){1,7}[\dA-Z]{1,4}\b")
         .unwrap()
 });
 
@@ -549,6 +561,11 @@ const RECOGNIZERS: &[Recognizer] = &[
         pattern: &EMAIL_RE,
         entity_type: EntityType::Email,
         base_score: 0.95,
+    },
+    Recognizer {
+        pattern: &EMAIL_OBFUSCATED_RE,
+        entity_type: EntityType::Email,
+        base_score: 0.85,
     },
     Recognizer {
         pattern: &PHONE_RE,
@@ -1160,6 +1177,33 @@ mod tests {
         // A dotted date followed by a time is not a CPR number, nor is an impossible date.
         assert!(texts_of("Mødet 01.02.24 1430 i salen", EntityType::Cpr).is_empty());
         assert!(texts_of("cpr 31.02.90-1234", EntityType::Cpr).is_empty());
+        assert_eq!(texts_of("cpr: 01/01/90-1234", EntityType::Cpr), vec!["01/01/90-1234".to_string()]);
+        assert_eq!(texts_of("cpr 01/01/1990-1234", EntityType::Cpr), vec!["01/01/1990-1234".to_string()]);
+        // Mixed separators are not a date.
+        assert!(texts_of("cpr 01/01.90-1234", EntityType::Cpr).is_empty());
+    }
+
+    #[test]
+    fn test_written_out_email() {
+        for (text, want) in [
+            ("skriv til mette (at) gmail (dot) com tak", "mette (at) gmail (dot) com"),
+            ("mail: mette.hansen[at]firma.dk", "mette.hansen[at]firma.dk"),
+            ("Mette (AT) Firma (DOT) DK", "Mette (AT) Firma (DOT) DK"),
+            ("mette(snabel-a)firma.dk", "mette(snabel-a)firma.dk"),
+        ] {
+            assert_eq!(texts_of(text, EntityType::Email), vec![want.to_string()], "{text}");
+        }
+        // A bare "at" and a bracket with no domain after it are not addresses.
+        assert!(texts_of("meet me at home dot com", EntityType::Email).is_empty());
+        assert!(texts_of("prisen (at) betale", EntityType::Email).is_empty());
+    }
+
+    #[test]
+    fn test_lowercase_iban() {
+        assert_eq!(texts_of("iban dk5000400440116243 tak", EntityType::Iban), vec!["dk5000400440116243".to_string()]);
+        assert_eq!(texts_of("iban dk50 0040 0440 1162 43", EntityType::Iban), vec!["dk50 0040 0440 1162 43".to_string()]);
+        // Right shape, wrong checksum.
+        assert!(texts_of("ab12cdefghijklmnop", EntityType::Iban).is_empty());
     }
 
     #[test]

@@ -22,7 +22,10 @@ The first release of PromptSkjold, the Danish and English fork of Privacy Guardr
 - CVR numbers, under a new "CVR-numre" switch right after Adgangskoder. It is off by default. When on, any 8-digit number (also written `34 85 92 84`) counts as a CVR number when `cvr.`, `CVR:`, `CVR-nr.`, `cvr nr`, `CVR-nummer`, `virksomhedsnummer` or `SE-nr.` stands right before it (an "er" may sit between). The check digit is not required. It is replaced by `[CVR_1]`. While it is off, nothing changes.
 - Names with particles such as `í`, `van der` or `de` (`Rói í Dali`) are kept as one name.
 - Lowercase text is checked too. Fewer order numbers are taken for phone numbers.
-- CPR numbers written with a dotted date (`01.01.90-1234`, `01.01.1990-1234`) or with the non-breaking hyphen, en dash or minus sign that Word and PDFs put in.
+- CPR numbers written with a dotted or slashed date (`01.01.90-1234`, `01/01/1990-1234`) or with the non-breaking hyphen, en dash or minus sign that Word and PDFs put in.
+- Invisible characters (zero-width space, soft hyphen) inside a value and full-width digits (`０１０１９０-１２３４`) no longer hide it from the check; the whole value is replaced, invisible characters included.
+- E-mail addresses written out with brackets (`mette (at) gmail (dot) com`, `mette[at]firma.dk`) and IBANs in lowercase (`dk5000400440116243`) are found.
+- A typed message whose findings are all filtered away (an allowed value, a category switched off, an uncertain match) is sent on the first Enter again.
 - A bare web domain such as `ermias.ai` is no longer taken for an e-mail address.
 - Job titles, birth dates, salary, places and organisations are flagged when the text also names the person; the welcome guide now says so.
 - Only Identitet, Kontakt, Penge og id-numre and Adgangskoder are checked by default. Netværk, Steder, Organisationer and Svage signaler are off until you switch them on, and a category you have already changed keeps your choice. The list now starts with the categories that are on: Identitet, Kontakt, Penge og id-numre and Adgangskoder.

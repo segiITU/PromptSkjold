@@ -28,8 +28,8 @@ const PRIVATE_IP = /^(?:10\.|127\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/;
 
 const PLACEHOLDER_EMAIL_DOMAIN = /@(?:[a-z0-9-]+\.)*example\.(?:com|org|net|dk)$/i;
 
-/** An e-mail address has an @, or one written out ("mette (at) mail.dk", "mette at mail dot dk"). A bare domain is not one. */
-const LOOKS_LIKE_EMAIL = /@|\(at\)|\[at\]|\s(?:at|snabel-a)\s/i;
+/** An e-mail address has an @, or one written out ("mette (at) mail.dk", "mette(snabel-a)mail.dk"). A bare domain is not one. */
+const LOOKS_LIKE_EMAIL = /@|[([]\s*(?:at|snabel-a)\s*[)\]]|\s(?:at|snabel-a)\s/i;
 
 function isPlaceholderPhone(text: string): boolean {
   let digits = text.replace(/\D/g, '');
@@ -74,12 +74,12 @@ function isAnchor(span: PiiSpan): boolean {
  * Span offsets are UTF-8 byte offsets. These maps convert between them and string indices;
  * plain ASCII text (the common case) needs no table.
  */
-interface OffsetMap {
+export interface OffsetMap {
   toIndex(byteOffset: number): number;
   toByte(index: number): number;
 }
 
-function buildOffsetMap(text: string): OffsetMap {
+export function buildOffsetMap(text: string): OffsetMap {
   if (!/[^\x00-\x7f]/.test(text)) return { toIndex: (b) => b, toByte: (i) => i };
   let total = 0;
   for (let i = 0; i < text.length; i++) {

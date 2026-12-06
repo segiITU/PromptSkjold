@@ -11,6 +11,7 @@ import { ACTIVE_NER_MODELS, DEFAULT_NER_MODEL, nerModelDefinitionFor, runtimeNer
 import { debugLog } from './debug';
 import { detectPii } from './wasm-bridge';
 import { applySpanPostFilters } from './span-post-filter';
+import { detectionText } from './detection-text';
 import { createNerProvider, resetNerProviderCachesForTests, type NerProvider } from './ner-provider';
 
 type NerProviderFactory = (
@@ -262,11 +263,14 @@ export interface DetectionResult {
 }
 
 export async function detectWithExternalNer(
-  text: string,
+  originalText: string,
   config?: DetectionOptions,
   signal?: AbortSignal
 ): Promise<DetectionResult> {
   throwIfAborted(signal);
+  // Invisible characters and full-width digits are read through; the spans are moved back onto the text as written.
+  const readable = detectionText(originalText);
+  const text = readable.text;
   const { spans: externalNerSpans, nerMs, coverage } = await externalNerSpansFor(text, config, signal);
   throwIfAborted(signal);
   const detectConfig = externalNerSpans.length > 0 ? config : regexOnlyConfig(config);
@@ -285,7 +289,7 @@ export async function detectWithExternalNer(
       return acc;
     }, {}),
   });
-  return { spans, nerMs, nerCoverage: coverage };
+  return { spans: readable.restore(spans), nerMs, nerCoverage: coverage };
 }
 
 function reattachNerRawLabels(spans: PiiSpan[], externalNerSpans: PiiSpan[]): void {

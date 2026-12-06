@@ -28,7 +28,7 @@ Groups that are off by default can be switched on in the popup or on the options
 
 Job titles, birth dates, salary, places and organisations are details about a person rather than ways to identify one. They are flagged when the same text also contains a name or another direct identifier (an e-mail address, a phone number, a CPR number and so on). "Jeg tjener 42.000 kr. om måneden" on its own is therefore not flagged, while "Mette Hansen tjener 42.000 kr. om måneden" is.
 
-CPR numbers are found written as `010190-1234`, `010190 1234`, `010190.1234`, with a dotted date (`01.01.90-1234`, `01.01.1990-1234`), and with the non-breaking hyphen, en dash or minus sign that Word and PDFs often use. Ten digits without a separator (`0101901234`) need a CPR word nearby.
+CPR numbers are found written as `010190-1234`, `010190 1234`, `010190.1234`, with a dotted or slashed date (`01.01.90-1234`, `01/01/1990-1234`), and with the non-breaking hyphen, en dash or minus sign that Word and PDFs often use. Ten digits without a separator (`0101901234`) need a CPR word nearby. Invisible characters inside a value and full-width digits are read through, and e-mail addresses written with brackets (`mette (at) gmail (dot) com`) are found. A value split over two lines is not.
 
 ## CVR Numbers
 

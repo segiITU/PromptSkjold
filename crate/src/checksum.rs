@@ -81,7 +81,7 @@ fn validate_luhn(text: &str) -> bool {
 /// IBAN check digit validation (ISO 13616).
 /// Rearranges the IBAN and computes mod 97.
 fn validate_iban(text: &str) -> bool {
-    let cleaned: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+    let cleaned: String = text.chars().filter(|c| !c.is_whitespace()).map(|c| c.to_ascii_uppercase()).collect();
 
     if cleaned.len() < 5 || cleaned.len() > 34 {
         return false;
