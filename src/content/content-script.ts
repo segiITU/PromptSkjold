@@ -866,9 +866,11 @@ function showReviewOverlay(
       });
       return;
     }
-    // After filtering, nothing left — paste original
+    // After filtering (allowed values, categories switched off, low confidence) nothing is left: the text goes on
+    // as if nothing had been found. A typed message is sent, not held like after "Indsæt uændret" in a review.
     showIndicator(t('ind.nothingActionable'), NO_PII_INDICATOR_MS);
-    sink.original(originalText);
+    if (sink === submitSink) submitInterceptor.submitOriginal();
+    else sink.original(originalText);
     return;
   }
 

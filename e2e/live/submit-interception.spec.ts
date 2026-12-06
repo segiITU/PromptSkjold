@@ -232,3 +232,24 @@ test('an approval covers one send: the same text typed again is reviewed again',
   await expect(page.locator('#pg-review-overlay-host')).toHaveCount(1, { timeout: 10_000 });
   expect(sent).toHaveLength(1);
 });
+
+test('a message whose findings are all filtered away is sent on the first Enter', async () => {
+  const page = harness.page;
+  const setGroups = (off: boolean) => harness.serviceWorker.evaluate(async (allOff) => {
+    const stored = (await chrome.storage.local.get('pg_settings')).pg_settings;
+    const backup = (globalThis as { __pgGroups?: unknown }).__pgGroups ??= stored.groupsEnabled;
+    const groups = allOff ? Object.fromEntries(Object.keys(backup as object).map((k) => [k, false])) : backup;
+    await chrome.storage.local.set({ pg_settings: { ...stored, groupsEnabled: groups } });
+  }, off);
+  try {
+    // Every category off: the scan still runs, but nothing is left to review once its findings are filtered.
+    await setGroups(true);
+    await page.waitForTimeout(800);
+    await page.fill('#prompt-textarea', 'Mette Hansen, CPR 010190-1234, mette.hansen@mail.dk');
+    await page.press('#prompt-textarea', 'Enter');
+    await expect.poll(() => sent.length, { timeout: 10_000 }).toBe(1);
+    await expect(page.locator('#pg-review-overlay-host')).toHaveCount(0);
+  } finally {
+    await setGroups(false);
+  }
+});
