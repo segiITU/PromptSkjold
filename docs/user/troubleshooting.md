@@ -53,7 +53,7 @@ Pattern-based detection can still run when Local AI is off or unavailable, but c
 
 ## Local AI Loads Or Unloads Unexpectedly
 
-- On capable systems, Local AI can warm automatically while you are active on a supported chat page. Capable means more than 4 GB browser-reported memory, passive WebGPU available, and no known CPU/WASM fallback.
+- On capable systems, Local AI can warm automatically while you are active on a supported chat page. Capable means more than 4 GB browser-reported memory and WebGPU reported as available.
 - Background tabs do not keep Local AI loaded.
 - Turning Local AI off unloads the Local AI runtime; pattern detection remains active.
 - By default, Local AI unloads after 10 minutes of inactivity. You can change the timeout or disable active-page warmup in options.
@@ -63,12 +63,11 @@ Pattern-based detection can still run when Local AI is off or unavailable, but c
 - Wait for the scan to finish or cancel the scan.
 - Try pasting a shorter section.
 - Close unused tabs or apps.
-- Check whether the extension is using CPU/WASM fallback instead of WebGPU.
 - If Local AI is still too heavy, turn off active-page warmup or turn Local AI detection off in options. Pattern detection continues to run.
 
 ## Unsupported Site Expectations
 
-PromptSkjold does not yet support generic or custom sites, and you cannot add your own site in this beta (it is on the to-do list). If you need support for another site, file a feature request with synthetic examples and explain the workflow without sharing private content.
+You can add another chat site under **Dine egne sider** on the options page. Those sites use a generic adaptation and may work less well than the built-in ones. If a site you added does not work, or you want it supported properly, file a feature request with synthetic examples and explain the workflow without sharing private content.
 
 ## Console Error Collection
 

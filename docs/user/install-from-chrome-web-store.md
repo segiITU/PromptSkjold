@@ -4,7 +4,7 @@ PromptSkjold is distributed through the Chrome Web Store. Use the Web Store list
 
 ## Requirements
 
-- Chrome desktop stable.
+- Chrome or Edge on desktop, current stable version.
 - A supported beta site:
   - `chatgpt.com`
   - `chat.openai.com`
@@ -12,14 +12,13 @@ PromptSkjold is distributed through the Chrome Web Store. Use the Web Store list
   - `gemini.google.com`
   - `copilot.microsoft.com` and `copilot.com`
 
-Other browsers and sites are outside the first public beta support scope.
+You can add other chat sites yourself under **Dine egne sider** on the options page; the browser asks for permission for each site. Those sites use a generic adaptation and are not tested by the project. Other browsers are outside the public beta support scope.
 
 ### System requirements for Local AI
 
-- Recommended: at least 16 GB of RAM and a WebGPU-capable GPU.
-- On 2 GB or less, the extension automatically disables Local AI and uses pattern-only detection.
+- The packaged model is about 22 MB and runs on the CPU. No graphics card or WebGPU is needed, and an ordinary computer is enough.
+- On 2 GB or less of browser-reported memory, the extension automatically disables Local AI and uses pattern-only detection.
 - Between 2 GB and 4 GB, Local AI stays on but you may see a slowdown warning.
-- Without WebGPU, Local AI falls back to a slower CPU/WASM path.
 
 See [Local AI explained](local-ai-explained.md#system-requirements) for the full details.
 
@@ -31,7 +30,7 @@ See [Local AI explained](local-ai-explained.md#system-requirements) for the full
 4. Open or refresh a supported chat tab after installation.
 5. Pin the extension if you want quick access to status and settings.
 
-The extension only runs on the supported beta sites listed above. If a supported chat tab was already open during installation, refresh it once so Chrome can inject the content script.
+The extension only runs on the supported beta sites listed above and on sites you add yourself. If a supported chat tab was already open during installation, refresh it once so Chrome can inject the content script.
 
 ## Updates
 

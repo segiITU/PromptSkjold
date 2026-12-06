@@ -56,10 +56,10 @@ For an unpacked developer install, see [`docs/developer/building.md`](docs/devel
 
 ## System requirements
 
-- Chrome desktop stable (latest).
+- Chrome or Edge desktop, current stable version.
 - The active Local AI model is a roughly 22 MB int8 Danish/English model that runs locally on CPU/WASM; it does not require WebGPU.
 - **Minimum for Local AI:** more than 2 GB browser-reported memory. On 2 GB or less, the extension auto-disables Local AI and runs pattern-only detection. Between 2 GB and 4 GB, Local AI stays on but a slowdown warning may appear.
-- On capable systems (more than 4 GB browser-reported memory, passive WebGPU available, and no known CPU/WASM fallback), Local AI may warm automatically while the user is active on a supported chat page.
+- On capable systems (more than 4 GB browser-reported memory and WebGPU reported as available), Local AI may warm automatically while the user is active on a supported chat page.
 - Larger experimental model configurations can use WebGPU, but are not the default packaged model.
 - Pattern-only detection runs on any supported Chrome system regardless of memory or WebGPU.
 
@@ -80,7 +80,7 @@ No pasted text is sent to a remote inference service. There is no telemetry or a
 
 - Detection can miss sensitive content and can flag harmless text.
 - Short names, ambiguous words, code blocks, tables, and unusual formatting reduce detection quality.
-- Local AI can be slow or unavailable depending on browser, device memory, and WebGPU support; pattern-only mode covers a narrower set of categories.
+- Local AI can be slow or unavailable depending on browser and device memory; pattern-only mode covers a narrower set of categories.
 - Restoration of placeholders into model responses depends on local records and may not handle every response rewrite.
 - Attached files are only checked when the optional file check is on, and only for the file types listed above. Other file types, and anything attached by a route the extension does not see, are not checked.
 - OCR can miss or misread text, so a blacked-out image or PDF can still show something it should not. Check the result before you send it.
