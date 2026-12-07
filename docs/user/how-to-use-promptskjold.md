@@ -38,7 +38,7 @@ This is on by default. You can switch it off with **Tjek billeder og scannede PD
 
 While it is on, when you choose, drop or paste a file in a supported chat, the file is held back and checked on your computer:
 
-1. A short "Reading…" indicator shows while the file is read. Scanned PDFs and big images take a few seconds.
+1. A short "Reading…" indicator shows while the file is read. Scanned PDFs and big images take a few seconds, and a long document (50,000 characters, about 25 pages) about 10 seconds. **Cancel** on the indicator stops the check of that file; you are then asked whether to attach it unchecked or leave it out.
 2. If nothing personal is found, the file is attached as normal.
 3. If something is found, a review opens, the same as for pasted text. The file name is shown at the top. **Original** shows the text with the found items underlined in the colour of their category; **Entities** lists them. Click an underlined item to remove it from the list ("Entity removed"); click again to put it back. The confidence slider keeps items whose shown percentage is at or above the slider.
 4. Choose what to attach: the file with the items replaced, a blacked-out copy (images and PDFs up to 20 pages), the original, or nothing.

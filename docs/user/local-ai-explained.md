@@ -11,7 +11,7 @@ Both layers run in the browser. The project does not send pasted text to a remot
 
 The public beta package uses local model assets bundled with the extension when Local AI is available. Chrome loads the model in the extension runtime and runs inference locally through ONNX Runtime Web.
 
-The packaged model is a Danish and English model of about 22 MB, stored as an 8-bit (int8) build. It runs on the CPU through WebAssembly, so it does not need a graphics card or WebGPU. The first check after the browser starts takes about a second while the model loads; later checks are faster. Very long pastes take longer.
+The packaged model is a Danish and English model of about 22 MB, stored as an 8-bit (int8) build. It runs on the CPU through WebAssembly, using up to four processor threads, so it does not need a graphics card or WebGPU. The first check after the browser starts takes about a second while the model loads; later checks are faster. Very long pastes take longer.
 
 Model card: https://huggingface.co/ermias-ai/da-pii-mini-preview-21m
 

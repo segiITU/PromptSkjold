@@ -44,6 +44,10 @@ The first release of PromptSkjold, the Danish and English fork of Privacy Guardr
 - PDF form fields and PDF comments are read and checked.
 - Blacked-out copies tolerate common OCR misreads when finding an item on the page. On synthetic test scans, items left uncovered fell from 13 of 135 to 2. If some items still cannot be found on the page, you can attach an anonymised `.txt` instead ("Vedhæft som anonymiseret tekst").
 - A picture or scan that comes out unreadable is read again, turned a quarter turn each way and upside down. Text that still cannot be read clearly (tilted, blurred, handwritten) is reported before the file is attached.
+- Long files are checked faster. The model uses up to four processor threads, so a file of 50,000 characters takes about 10 seconds instead of 14, and 20 such files about 3 minutes instead of 5½. Very long files (around 200,000 characters) still stop at the time limit, but the model reads about 40% more of the text in that time.
+- With several files attached, the first review opens as soon as the first file is checked (for 50,000-character files about 10 seconds, where it could take up to 30), and the review of a long file appears sooner after its check.
+- Cancel on the "Reading…" indicator now stops the check of the file being read, Word and text files included, and the next file is started at once. You are then asked whether to attach the file unchecked or leave it out.
+- A file checked again with the same settings shortly after reuses the earlier result. It is kept in memory only and is gone when the Local AI unloads or the browser closes.
 
 ### Review and sending
 

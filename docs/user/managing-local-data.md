@@ -16,6 +16,8 @@ Depending on enabled features and usage, local storage can include:
 
 This data can include original sensitive text because placeholder restoration needs a local mapping from placeholders back to the original value.
 
+Not stored: the result of checking a long text or file (2,000 characters or more) is kept in memory for a short while, so checking the same text again with the same settings is instant. It holds at most 24 texts, is never written to disk, and is gone when the Local AI unloads after inactivity or the browser closes.
+
 ## Saved Replacements (Identity Vault)
 
 The identity vault, shown as **Gemte erstatninger** (Saved replacements) in the popup and on the options page, keeps consistent replacements across supported conversations and providers. For example, the same name can resolve to the same placeholder on `chatgpt.com`, `chat.openai.com`, `claude.ai`, and `gemini.google.com`.
