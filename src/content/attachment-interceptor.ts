@@ -48,7 +48,8 @@ export interface ImageReviewArgs {
 }
 
 export interface AttachmentInterceptorDeps {
-  scan(file: File): Promise<ScanPayload>;
+  /** Read and check one file. When `signal` aborts, the work is stopped and the scan resolves as canceled. */
+  scan(file: File, signal?: AbortSignal): Promise<ScanPayload>;
   /** Detection on a file name (the name is passed whole, the spans are positions in it without its extension). */
   scanName?(fileName: string): Promise<PiiSpan[]>;
   ask(input: ImageCheckDialogInput): Promise<ImageCheckDecision>;
@@ -62,8 +63,8 @@ export interface AttachmentInterceptorDeps {
    * Resolves to the file to attach (the original or a blacked-out copy), or null to leave it out.
    */
   reviewImage(args: ImageReviewArgs): Promise<File | null>;
-  /** Called around each scan so the page can show that work is going on. */
-  onBusy?(busy: boolean, fileName: string): void;
+  /** Called around each scan so the page can show that work is going on; `cancel` stops that file's scan. */
+  onBusy?(busy: boolean, fileName: string, cancel?: () => void): void;
 }
 
 /** True for every kind of file the extension reads: images, PDFs, Word, Excel, PowerPoint and text files. */
@@ -130,6 +131,15 @@ export function unclearNotes(result: Pick<ScanPayload, 'unclear' | 'pdf'>): stri
   const pages = result.pdf?.unclearScans ?? 0;
   if (pages > 0) notes.push(t('file.unclearPages', { n: pages }));
   return notes;
+}
+
+interface QueuedScan {
+  promise: Promise<ScanPayload>;
+  /** Findings in the file name, checked just before the file itself. */
+  names: Promise<PiiSpan[]>;
+  settled: boolean;
+  /** Aborted by the Cancel button while this file is being read. */
+  controller: AbortController;
 }
 
 function debug(...args: unknown[]): void {
@@ -204,12 +214,19 @@ export class AttachmentInterceptor {
     await resolveFileKinds(files);
     // The notice for these had to wait until their bytes had been read.
     this.noticeForSkippedFiles(unsure);
-    const scans = new Map<File, { promise: Promise<ScanPayload>; settled: boolean }>();
+    const scans = new Map<File, QueuedScan>();
     let queue: Promise<unknown> = Promise.resolve();
     for (const file of files) {
       if (!this.canHandle(file) || file.size > maxScanBytes(file)) continue;
-      const entry = { promise: Promise.resolve(null as unknown as ScanPayload), settled: false };
-      entry.promise = queue.then(() => this.scanSafely(file)).then((result) => {
+      const entry: QueuedScan = {
+        promise: Promise.resolve(null as unknown as ScanPayload),
+        names: Promise.resolve([]),
+        settled: false,
+        controller: new AbortController(),
+      };
+      // The name is checked first, in the same queue: checked after the scan it would wait behind the next file's.
+      entry.names = queue.then(() => this.scanNameSafely(file));
+      entry.promise = entry.names.then(() => this.scanSafely(file, entry.controller.signal)).then((result) => {
         entry.settled = true;
         return result;
       });
@@ -226,9 +243,10 @@ export class AttachmentInterceptor {
   }
 
   /** Run one scan; a failure becomes a result so the queue never breaks. */
-  private async scanSafely(file: File): Promise<ScanPayload> {
+  private async scanSafely(file: File, signal: AbortSignal): Promise<ScanPayload> {
     try {
-      return await this.deps.scan(file);
+      if (signal.aborted) throw new Error('canceled');
+      return await this.deps.scan(file, signal);
     } catch (error) {
       return {
         requestId: '',
@@ -259,14 +277,14 @@ export class AttachmentInterceptor {
 
   private async checkOne(
     file: File,
-    scan: { promise: Promise<ScanPayload>; settled: boolean } | undefined,
+    scan: QueuedScan | undefined,
     position: { index: number; total: number },
   ): Promise<File | null> {
     if (!this.canHandle(file)) return file;
     if (!scan) return this.askAbout(file, t('file.tooLarge'));
 
     // Only show the busy state when the answer is not ready yet.
-    if (!scan.settled) this.deps.onBusy?.(true, file.name);
+    if (!scan.settled) this.deps.onBusy?.(true, file.name, () => scan.controller.abort());
     let result: ScanPayload;
     try {
       result = await scan.promise;
@@ -290,7 +308,7 @@ export class AttachmentInterceptor {
       return this.askAbout(file, `the text in it could not be read${why}.`);
     }
     const notes = [...pdfNotes(result.pdf), ...unclearNotes(result), ...coverageNotes(result.nerCoverage)];
-    const nameSpans = await this.scanNameSafely(file);
+    const nameSpans = await scan.names;
     if (result.spans.length === 0 && nameSpans.length === 0) {
       // Nothing found, but if part of the file could not be read the user should hear about it.
       if (notes.length === 0) return file;

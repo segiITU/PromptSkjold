@@ -1097,12 +1097,34 @@ async function redactImage(
 const SCAN_TIMEOUT_MS = 3 * 60_000;
 
 let ocrIndicator: ScanningIndicator | null = null;
-let cancelActiveOcr: (() => void) | null = null;
+
+function canceledScan(requestId: string): OcrResultResponse['payload'] {
+  return { requestId, status: 'failed', text: '', spans: [], boxes: [], meanConfidence: 0, ms: 0, message: 'canceled' };
+}
+
+/** When `signal` aborts: stop the detection in the extension and resolve the scan as canceled at once. */
+function cancelableScan(
+  requestId: string,
+  signal: AbortSignal | undefined,
+  run: () => Promise<OcrResultResponse['payload']>,
+): Promise<OcrResultResponse['payload']> {
+  if (!signal) return run();
+  if (signal.aborted) return Promise.resolve(canceledScan(requestId));
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      void chrome.runtime.sendMessage({ type: 'CANCEL_DETECTION', payload: { requestId } }).catch(() => undefined);
+      resolve(canceledScan(requestId));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    run()
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener('abort', onAbort));
+  });
+}
 
 /** Office and text files: read here, then detected like pasted text. */
-async function scanLocalFile(file: File, kind: LocalFileKind): Promise<OcrResultResponse['payload']> {
+async function scanLocalFile(file: File, kind: LocalFileKind, requestId: string): Promise<OcrResultResponse['payload']> {
   const started = performance.now();
-  const requestId = crypto.randomUUID();
   const text = await readLocalText(file, kind);
   const extractMs = Math.round(performance.now() - started);
   const response = (await chrome.runtime.sendMessage({
@@ -1313,16 +1335,13 @@ const attachmentInterceptor = new AttachmentInterceptor({
           : undefined,
       });
     }),
-  scan(file) {
+  scan(file, signal) {
     const kind = fileKind(file);
-    if (kind === 'text' || kind === 'docx' || kind === 'xlsx' || kind === 'pptx') return scanLocalFile(file, kind);
-    return new Promise((resolve, reject) => {
-      const requestId = crypto.randomUUID();
-      cancelActiveOcr = () => {
-        cancelActiveOcr = null;
-        void chrome.runtime.sendMessage({ type: 'CANCEL_DETECTION', payload: { requestId } }).catch(() => undefined);
-        resolve({ requestId, status: 'failed', text: '', spans: [], boxes: [], meanConfidence: 0, ms: 0, message: 'canceled' });
-      };
+    const requestId = crypto.randomUUID();
+    if (kind === 'text' || kind === 'docx' || kind === 'xlsx' || kind === 'pptx') {
+      return cancelableScan(requestId, signal, () => scanLocalFile(file, kind, requestId));
+    }
+    return cancelableScan(requestId, signal, () => new Promise((resolve, reject) => {
       const timer = window.setTimeout(() => {
         reject(new Error('timed out'));
       }, SCAN_TIMEOUT_MS);
@@ -1334,17 +1353,14 @@ const attachmentInterceptor = new AttachmentInterceptor({
         })
         .catch(reject)
         .finally(() => window.clearTimeout(timer));
-    });
+    }));
   },
   ask: (input) => new ImageCheckDialog(settings?.theme ?? 'dark').show(input),
-  onBusy(busy) {
+  onBusy(busy, _fileName, cancel) {
     ocrIndicator?.stop();
     ocrIndicator = null;
-    if (!busy) {
-      cancelActiveOcr = null;
-      return;
-    }
-    ocrIndicator = new ScanningIndicator(settings?.theme ?? 'dark', () => cancelActiveOcr?.(), t('si.reading'));
+    if (!busy) return;
+    ocrIndicator = new ScanningIndicator(settings?.theme ?? 'dark', () => cancel?.(), t('si.reading'));
     ocrIndicator.start();
   },
 });

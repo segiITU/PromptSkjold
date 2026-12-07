@@ -231,6 +231,29 @@ describe('several files', () => {
     expect((await done).map((f) => f.name)).toEqual(['b.png']);
   });
 
+  test('Cancel while the second file is read stops that file only, after the first was reviewed', async () => {
+    const signals = new Map<string, AbortSignal>();
+    const interceptor = new AttachmentInterceptor({
+      scan: (file, signal) => {
+        signals.set(file.name, signal!);
+        if (file.name === 'a.png') return Promise.resolve(payload({ spans: [span('CPR')], boxes: [[box]] }));
+        return new Promise((resolve) =>
+          signal!.addEventListener('abort', () => resolve(payload({ status: 'failed', message: 'canceled' }))),
+        );
+      },
+      ask: async () => 'attach',
+      reviewImage: async (args) => args.file,
+      reviewText: async () => null,
+      onBusy: (busy, name, cancel) => {
+        if (busy && name === 'b.png') setTimeout(() => cancel?.(), 0);
+      },
+    });
+    const kept = await interceptor.filter([image('a.png'), image('b.png')]);
+    expect(kept.map((f) => f.name)).toEqual(['a.png']);
+    expect(signals.get('a.png')?.aborted).toBe(false);
+    expect(signals.get('b.png')?.aborted).toBe(true);
+  });
+
   test('each text review is told which file of how many it is', async () => {
     const a = new File(['x'], 'a.txt', { type: 'text/plain' });
     const b = new File(['x'], 'b.txt', { type: 'text/plain' });
