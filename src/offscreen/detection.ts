@@ -15,6 +15,7 @@ import { detectPii } from './wasm-bridge';
 import { applySpanPostFilters } from './span-post-filter';
 import { detectionText } from './detection-text';
 import { createNerProvider, resetNerProviderCachesForTests, type NerProvider } from './ner-provider';
+import { DetectionCache, MIN_CACHED_CHARS, detectionCacheKey } from './detection-cache';
 
 type NerProviderFactory = (
   mode: NerProviderMode,
@@ -266,12 +267,39 @@ export interface DetectionResult {
   stages?: DetectionStageTimings;
 }
 
+const resultCache = new DetectionCache<DetectionResult>();
+
+/** Detection with the model and the pattern rules; a text checked a moment ago with the same settings is not read again. */
 export async function detectWithExternalNer(
   originalText: string,
   config?: DetectionOptions,
   signal?: AbortSignal
 ): Promise<DetectionResult> {
   throwIfAborted(signal);
+  // Short texts skip the cache without an await, so they start at once.
+  const key = originalText.length >= MIN_CACHED_CHARS
+    ? await detectionCacheKey(originalText, config).catch(() => null)
+    : null;
+  const cached = key ? resultCache.get(key) : undefined;
+  if (cached) {
+    return {
+      ...structuredClone(cached),
+      stages: { prepareMs: 0, nerMs: 0, patternsMs: 0, postFilterMs: 0, restoreMs: 0, cached: true },
+    };
+  }
+  const result = await detectUncached(originalText, config, signal);
+  // A result without the model is not kept: once the model is up, the same text deserves a full check.
+  if (key && result.nerCoverage?.reason !== 'model-unavailable') {
+    resultCache.set(key, structuredClone(result), originalText.length);
+  }
+  return result;
+}
+
+async function detectUncached(
+  originalText: string,
+  config?: DetectionOptions,
+  signal?: AbortSignal
+): Promise<DetectionResult> {
   let mark = performance.now();
   const lap = (): number => {
     const now = performance.now();
@@ -334,10 +362,12 @@ function reattachNerRawLabels(spans: PiiSpan[], externalNerSpans: PiiSpan[]): vo
 
 export function setNerProviderFactoryForTests(factory: NerProviderFactory): void {
   providerFactory = factory;
+  resultCache.clear();
 }
 
 export function resetNerProviderStateForTests(): void {
   providerFactory = createNerProvider;
   resetNerProviderCachesForTests();
+  resultCache.clear();
   status = initialTransformersStatus();
 }

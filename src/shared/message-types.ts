@@ -147,6 +147,8 @@ export interface DetectionStageTimings {
   patternsMs: number;
   postFilterMs: number;
   restoreMs: number;
+  /** The result of an identical check a moment ago was reused. */
+  cached?: boolean;
   ner?: Pick<NerTimingInfo, 'planMs' | 'alignMs' | 'modelMs' | 'convertMs' | 'chunkCount'>;
 }
 
