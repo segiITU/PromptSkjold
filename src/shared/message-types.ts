@@ -130,6 +130,24 @@ export interface NerTimingInfo {
   chunkCount?: number;
   textBytes?: number;
   wasCold?: boolean;
+  /** Splitting the text into model-sized chunks (tokenizing the whole text). */
+  planMs?: number;
+  /** Tokenizing each chunk and placing its tokens on the text. */
+  alignMs?: number;
+  /** The model runs (Transformers.js pipeline calls, including its own tokenizing). */
+  modelMs?: number;
+  /** Turning the model's token labels into spans. */
+  convertMs?: number;
+}
+
+/** Where a detection's time went (ms), for the file-check benchmark and debug logs. */
+export interface DetectionStageTimings {
+  prepareMs: number;
+  nerMs: number;
+  patternsMs: number;
+  postFilterMs: number;
+  restoreMs: number;
+  ner?: Pick<NerTimingInfo, 'planMs' | 'alignMs' | 'modelMs' | 'convertMs' | 'chunkCount'>;
 }
 
 export interface NerStatus {
@@ -196,6 +214,7 @@ export interface PiiResultResponse {
       totalMs: number;
       nerMs?: number;
       nerCoverage?: NerCoverage;
+      stages?: DetectionStageTimings;
     };
   };
 }
@@ -464,6 +483,9 @@ export interface OcrResultResponse {
     ms: number;
     /** Incomplete model coverage must survive conversion to a file scan. */
     nerCoverage?: NerCoverage;
+    /** Where the time went: reading the text out of the file, then the detection stages. */
+    extractMs?: number;
+    stages?: DetectionStageTimings;
     message?: string;
     /** Set for PDFs: how each page was read. */
     pdf?: {

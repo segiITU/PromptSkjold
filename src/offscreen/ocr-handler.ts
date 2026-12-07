@@ -152,7 +152,10 @@ async function runPdf(
         : null,
       signal,
     );
-    const { spans, nerCoverage } = extraction.text ? await detectWithExternalNer(extraction.text, config, signal) : { spans: [], nerCoverage: undefined };
+    const extractMs = Math.round(performance.now() - started);
+    const { spans, nerCoverage, stages } = extraction.text
+      ? await detectWithExternalNer(extraction.text, config, signal)
+      : { spans: [], nerCoverage: undefined, stages: undefined };
     return {
       type: 'OCR_RESULT',
       payload: {
@@ -161,6 +164,8 @@ async function runPdf(
         text: extraction.text,
         spans,
         nerCoverage,
+        extractMs,
+        stages,
         boxes: spans.map(() => []),
         meanConfidence: 0,
         ms: Math.round(performance.now() - started),

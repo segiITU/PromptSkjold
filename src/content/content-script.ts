@@ -1104,6 +1104,7 @@ async function scanLocalFile(file: File, kind: LocalFileKind): Promise<OcrResult
   const started = performance.now();
   const requestId = crypto.randomUUID();
   const text = await readLocalText(file, kind);
+  const extractMs = Math.round(performance.now() - started);
   const response = (await chrome.runtime.sendMessage({
     type: 'DETECT_PII',
     payload: { requestId, text },
@@ -1117,6 +1118,8 @@ async function scanLocalFile(file: File, kind: LocalFileKind): Promise<OcrResult
     spans,
     boxes: spans.map(() => []),
     nerCoverage: result.payload.timings?.nerCoverage,
+    extractMs,
+    stages: result.payload.timings?.stages,
     meanConfidence: 0,
     ms: Math.round(performance.now() - started),
   };

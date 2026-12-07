@@ -1,9 +1,11 @@
 import type {
+  DetectionStageTimings,
   NerCoverage,
   DetectionOptions,
   NerProviderMode,
   NerStatus,
   NerStatusChangedBroadcast,
+  NerTimingInfo,
   NerWebGpuDtype,
   PiiSpan,
 } from '../shared/message-types';
@@ -128,6 +130,7 @@ interface ExternalNerResult {
   spans: PiiSpan[];
   nerMs?: number;
   coverage?: NerCoverage;
+  timings?: NerTimingInfo;
 }
 
 function unavailableCoverage(): NerCoverage {
@@ -227,7 +230,7 @@ async function externalNerSpansFor(
             : `${provider.modelLabel ?? candidateDefinition.label} is ready.`,
         timings,
       });
-      return { spans, nerMs, coverage: timings?.coverage };
+      return { spans, nerMs, coverage: timings?.coverage, timings };
     } catch (err) {
       if (signal?.aborted || err instanceof DOMException && err.name === 'AbortError') {
         throw err;
@@ -260,6 +263,7 @@ export interface DetectionResult {
   spans: PiiSpan[];
   nerMs?: number;
   nerCoverage?: NerCoverage;
+  stages?: DetectionStageTimings;
 }
 
 export async function detectWithExternalNer(
@@ -268,11 +272,20 @@ export async function detectWithExternalNer(
   signal?: AbortSignal
 ): Promise<DetectionResult> {
   throwIfAborted(signal);
+  let mark = performance.now();
+  const lap = (): number => {
+    const now = performance.now();
+    const ms = now - mark;
+    mark = now;
+    return Math.round(ms);
+  };
   // Invisible characters and full-width digits are read through; the spans are moved back onto the text as written.
   const readable = detectionText(originalText);
   const text = readable.text;
-  const { spans: externalNerSpans, nerMs, coverage } = await externalNerSpansFor(text, config, signal);
+  const prepareMs = lap();
+  const { spans: externalNerSpans, nerMs, coverage, timings } = await externalNerSpansFor(text, config, signal);
   throwIfAborted(signal);
+  const nerStageMs = lap();
   const detectConfig = externalNerSpans.length > 0 ? config : regexOnlyConfig(config);
   debugLog('[PG:offscreen] handing off to WASM', {
     externalNerSpanCount: externalNerSpans.length,
@@ -280,7 +293,9 @@ export async function detectWithExternalNer(
   });
   const merged = await detectPii(text, detectConfig, externalNerSpans);
   reattachNerRawLabels(merged, externalNerSpans);
+  const patternsMs = lap();
   const spans = applySpanPostFilters(text, merged);
+  const postFilterMs = lap();
   throwIfAborted(signal);
   debugLog('[PG:offscreen] WASM pipeline result', {
     finalSpanCount: spans.length,
@@ -289,7 +304,18 @@ export async function detectWithExternalNer(
       return acc;
     }, {}),
   });
-  return { spans: readable.restore(spans), nerMs, nerCoverage: coverage };
+  const restored = readable.restore(spans);
+  const stages: DetectionStageTimings = {
+    prepareMs,
+    nerMs: nerStageMs,
+    patternsMs,
+    postFilterMs,
+    restoreMs: lap(),
+    ...(timings
+      ? { ner: { planMs: timings.planMs, alignMs: timings.alignMs, modelMs: timings.modelMs, convertMs: timings.convertMs, chunkCount: timings.chunkCount } }
+      : {}),
+  };
+  return { spans: restored, nerMs, nerCoverage: coverage, stages };
 }
 
 function reattachNerRawLabels(spans: PiiSpan[], externalNerSpans: PiiSpan[]): void {

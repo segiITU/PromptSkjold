@@ -130,12 +130,12 @@ chrome.runtime.onMessage.addListener(
     activeDetections.set(requestId, abortController);
 
     detectWithExternalNer(text, config, abortController.signal)
-      .then(({ spans, nerMs, nerCoverage }) => {
+      .then(({ spans, nerMs, nerCoverage, stages }) => {
         activeDetections.delete(requestId);
         const totalMs = Math.round(performance.now() - startTime);
         const response: PiiResultResponse = {
           type: 'PII_RESULT',
-          payload: { requestId, spans, timings: { totalMs, nerMs, nerCoverage } },
+          payload: { requestId, spans, timings: { totalMs, nerMs, nerCoverage, stages } },
         };
         sendResponse(response);
       })

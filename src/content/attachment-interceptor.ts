@@ -273,7 +273,13 @@ export class AttachmentInterceptor {
     } finally {
       this.deps.onBusy?.(false, file.name);
     }
-    debug('scan result', result.status, result.spans.length, 'items');
+    debug('scan result', result.status, result.spans.length, 'items', JSON.stringify({
+      chars: result.text.length,
+      ms: result.ms,
+      extractMs: result.extractMs,
+      stages: result.stages,
+      coverage: result.nerCoverage,
+    }));
 
     // The user turned the feature off or removed the files meanwhile.
     if (result.status === 'not-installed') return file;

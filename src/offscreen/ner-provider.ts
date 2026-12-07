@@ -165,6 +165,13 @@ export interface NerTextChunk {
   endByte: number;
 }
 
+interface NerStageTimes {
+  planMs: number;
+  alignMs: number;
+  modelMs: number;
+  convertMs: number;
+}
+
 export interface NerChunkingOptions {
   maxChunkChars?: number;
   overlapChars?: number;
@@ -1543,10 +1550,12 @@ export function createTransformersNerProvider(
     text: string,
     classifier: TokenClassificationPipeline,
     signal?: AbortSignal
-  ): Promise<{ spans: PiiSpan[]; chunkCount: number; coverage?: NerCoverage }> {
+  ): Promise<{ spans: PiiSpan[]; chunkCount: number; coverage?: NerCoverage; stages: NerStageTimes }> {
     throwIfAborted(signal);
     const tokenizer = classifier.tokenizer;
+    const planStartedAt = performance.now();
     const allChunks = planChunks(text, tokenizer);
+    const stages: NerStageTimes = { planMs: performance.now() - planStartedAt, alignMs: 0, modelMs: 0, convertMs: 0 };
 
     // Long paste mode: read the most promising prose first, and stop at the
     // time budget instead of freezing the
@@ -1584,10 +1593,12 @@ export function createTransformersNerProvider(
 
       // Transformers.js leaves 'start'/'end' undefined, and searching for each
       // predicted fragment puts spans on the wrong words (see token-offsets.ts).
+      const alignStartedAt = performance.now();
       const pieces = tokenizer ? safeTokenize(tokenizer, chunk.text) : null;
       const ranges = pieces ? alignTokensToText(chunk.text, pieces) : null;
       const coverage = ranges && pieces ? alignmentCoverage(ranges, pieces) : 0;
       const useOffsets = ranges !== null && coverage >= MIN_ALIGNMENT_COVERAGE;
+      stages.alignMs += performance.now() - alignStartedAt;
 
       const chunkStartedAt = performance.now();
       const output = await classifier(
@@ -1596,12 +1607,15 @@ export function createTransformersNerProvider(
       );
       throwIfAborted(signal);
       const inferenceMs = Math.round(performance.now() - chunkStartedAt);
+      stages.modelMs += performance.now() - chunkStartedAt;
 
+      const convertStartedAt = performance.now();
       const converted = (
         useOffsets
           ? alignedTokensToSpans(chunk.text, output, ranges, model.key)
           : transformerOutputToSpans(chunk.text, output, model.key)
       ).map((span) => shiftSpanToOriginalText(span, chunk));
+      stages.convertMs += performance.now() - convertStartedAt;
 
       debugLog('[PG:ner] detect: chunk inference', {
         chunkIndex: i,
@@ -1639,10 +1653,14 @@ export function createTransformersNerProvider(
       console.log('[PG:ner] long paste mode', coverage);
     }
 
+    const mergeStartedAt = performance.now();
+    const merged = mergeOverlappingNerSpans(spans);
+    stages.convertMs += performance.now() - mergeStartedAt;
     return {
-      spans: mergeOverlappingNerSpans(spans),
+      spans: merged,
       chunkCount: allChunks.length,
       coverage,
+      stages,
     };
   }
 
@@ -1662,7 +1680,7 @@ export function createTransformersNerProvider(
       const classifier = await ensurePipeline();
       throwIfAborted(signal);
       const inferenceStartedAt = performance.now();
-      const { spans, chunkCount, coverage } = await detectChunked(text, classifier, signal);
+      const { spans, chunkCount, coverage, stages } = await detectChunked(text, classifier, signal);
       throwIfAborted(signal);
       const inferenceMs = Math.round(performance.now() - inferenceStartedAt);
       const totalMs = Math.round(performance.now() - startedAt);
@@ -1672,6 +1690,10 @@ export function createTransformersNerProvider(
         chunkCount,
         textBytes: byteLength(text),
         wasCold,
+        planMs: Math.round(stages.planMs),
+        alignMs: Math.round(stages.alignMs),
+        modelMs: Math.round(stages.modelMs),
+        convertMs: Math.round(stages.convertMs),
         ...(coverage ? { coverage } : {}),
         ...(wasCold && typeof lastLoadMs === 'number' ? { loadMs: lastLoadMs } : {}),
       };
