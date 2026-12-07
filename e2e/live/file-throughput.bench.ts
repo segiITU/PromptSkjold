@@ -175,7 +175,7 @@ test('pipeline: time per stage, coverage and recall per document', async () => {
         kind === 'txt'
           ? await page.evaluate(async (text) => {
               const started = performance.now();
-              const response = await chrome.runtime.sendMessage({ type: 'DETECT_PII', payload: { requestId: `txt-${text.length}`, text } });
+              const response = await chrome.runtime.sendMessage({ type: 'DETECT_PII', payload: { requestId: `txt-${text.length}`, text, file: true } });
               return { roundTripMs: Math.round(performance.now() - started), text, spans: response.payload.spans, timings: response.payload.timings };
             }, doc.text)
           : await page.evaluate(async (b64) => {
@@ -238,7 +238,8 @@ test('attach: time to each review for several files at once', async () => {
         // A fresh offscreen document, so no result is reused from an earlier scenario; the model is warmed again
         // outside the timed part, as it would be on a chat page the user is working in.
         await harness.serviceWorker.evaluate(async () => {
-          if (await chrome.offscreen.hasDocument()) await chrome.offscreen.closeDocument();
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          if (await (chrome.offscreen as any).hasDocument()) await chrome.offscreen.closeDocument();
         });
         const warm = await extensionPage();
         await warm.evaluate(() =>
