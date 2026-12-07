@@ -27,6 +27,7 @@ import {
   stringIndexToByteOffset,
 } from '../shared/text-offsets';
 import { debugLog } from './debug';
+import { yieldToEventLoop } from './yield';
 import { nodeFs } from '../shared/node-fs';
 import {
   alignTokensToText,
@@ -1583,6 +1584,8 @@ export function createTransformersNerProvider(
     const spans: PiiSpan[] = [];
 
     for (let i = 0; i < chunks.length; i += 1) {
+      // A cancel or another check sent meanwhile is handled here, not after the last chunk.
+      if (i > 0) await yieldToEventLoop();
       throwIfAborted(signal);
       if (longMode && i > 0 && performance.now() - scanStartedAt > budgetMs) {
         budgetExhausted = true;

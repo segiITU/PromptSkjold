@@ -1,0 +1,96 @@
+import {
+  createTransformersNerProvider,
+  resetNerProviderCachesForTests,
+  type NerTokenizerLike,
+  type TokenClassificationItem,
+} from '../../src/offscreen/ner-provider';
+import { sliceTextByByteOffsets } from '../../src/shared/text-offsets';
+
+const extensionUrl = (path: string) => `chrome-extension://test/${path}`;
+
+function makeEnv(): any {
+  return {
+    allowRemoteModels: true,
+    allowLocalModels: false,
+    localModelPath: '',
+    useBrowserCache: true,
+    useFSCache: true,
+    useWasmCache: true,
+    backends: { onnx: { wasm: {} } },
+  };
+}
+
+/** One piece per word, so a text of N words costs N positions and chunks are easy to reason about. */
+const tokenizer: NerTokenizerLike = {
+  model_max_length: 50,
+  tokenize(input, options) {
+    const pieces = (input.match(/\S+/g) ?? []).map((word) => `▁${word}`);
+    return options?.add_special_tokens ? ['<s>', ...pieces, '</s>'] : pieces;
+  },
+};
+
+/** Labels every word starting with "Navn" as a name. */
+function nameTagger(text: string): TokenClassificationItem[] {
+  const pieces = tokenizer.tokenize(text, { add_special_tokens: true });
+  return pieces.flatMap((piece, index) =>
+    piece.startsWith('▁Navn') ? [{ index, entity: 'B-PERSON_NAME', score: 0.99, word: piece.slice(1) }] : []
+  );
+}
+
+function makeClassifier(onCall?: (input: string) => void): any {
+  const classifier: any = jest.fn(async (input: string) => {
+    onCall?.(input);
+    return nameTagger(input);
+  });
+  classifier.tokenizer = tokenizer;
+  return classifier;
+}
+
+function provider(classifier: any) {
+  return createTransformersNerProvider({
+    modelKey: 'bardsai',
+    getExtensionUrl: extensionUrl,
+    assetExists: async () => true,
+    detectWebGpu: async () => false,
+    loadTransformers: async () => ({ env: makeEnv(), pipeline: async () => classifier }),
+  });
+}
+
+const words = Array.from({ length: 400 }, (_, i) => (i % 37 === 5 ? `Navn${i}` : `ord${i}`));
+const TEXT = words.join(' ');
+
+beforeEach(() => resetNerProviderCachesForTests());
+
+describe('between chunks', () => {
+  test('a message that arrives during a long check is handled before the check ends', async () => {
+    const events: string[] = [];
+    let calls = 0;
+    const classifier = makeClassifier(() => {
+      calls += 1;
+      events.push(`chunk ${calls}`);
+      if (calls === 1) {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => {
+          channel.port1.close();
+          events.push('message');
+        };
+        channel.port2.postMessage(null);
+      }
+    });
+    await provider(classifier).detect(TEXT);
+    expect(calls).toBeGreaterThan(3);
+    expect(events.indexOf('message')).toBeGreaterThan(0);
+    expect(events.indexOf('message')).toBeLessThan(events.length - 1);
+  });
+
+  test('a cancel during a long check stops it after the chunk being read', async () => {
+    const controller = new AbortController();
+    let calls = 0;
+    const classifier = makeClassifier(() => {
+      calls += 1;
+      if (calls === 1) setTimeout(() => controller.abort(), 0);
+    });
+    await expect(provider(classifier).detect(TEXT, controller.signal)).rejects.toThrow(/canceled/i);
+    expect(calls).toBeLessThan(4);
+  });
+});
