@@ -91,7 +91,7 @@ import { ensurePageFonts } from '../ui/shared/page-fonts';
 import { resolveThreshold } from '../shared/sensitivity-resolver';
 import { CONVERSATION_URL_POLL_MS, LOCAL_AI_ACTIVITY_HEARTBEAT_MS, MIN_PASTE_LENGTH, NO_PII_INDICATOR_MS, RESPONSE_DEBOUNCE_MS, CHIP_FADE_MS } from '../shared/constants';
 import type {
-  NerCoverage, OcrResultResponse, PiiSpan, FeedbackEntry, Settings, AllowlistEntry, CancelDetectionBehavior, NerStatus, NerStatusResponse, SystemCompatibilityStatus, SystemCompatibilityStatusResponse } from '../shared/message-types';
+  DetectionProgressMessage, NerCoverage, OcrResultResponse, PiiSpan, FeedbackEntry, Settings, AllowlistEntry, CancelDetectionBehavior, NerStatus, NerStatusResponse, SystemCompatibilityStatus, SystemCompatibilityStatusResponse } from '../shared/message-types';
 
 // --- Adapter selection ---
 
@@ -1093,10 +1093,18 @@ async function redactImage(
   }
 }
 
-/** A file that has not been read after this long is reported as a problem. */
-const SCAN_TIMEOUT_MS = 3 * 60_000;
+/** A file that has not been read after this long is reported as a problem (OCR plus the model's 2-minute file budget). */
+const SCAN_TIMEOUT_MS = 5 * 60_000;
 
 let ocrIndicator: ScanningIndicator | null = null;
+/** The file check running now (files are checked one at a time) and how far the model has got with it. */
+let fileProgress: { requestId: string; fraction: number | null } | null = null;
+
+function showFileProgress(message: DetectionProgressMessage): void {
+  if (!fileProgress || message.payload.requestId !== fileProgress.requestId || message.payload.total <= 0) return;
+  fileProgress.fraction = Math.min(1, message.payload.scanned / message.payload.total);
+  ocrIndicator?.setProgress(fileProgress.fraction);
+}
 
 function canceledScan(requestId: string): OcrResultResponse['payload'] {
   return { requestId, status: 'failed', text: '', spans: [], boxes: [], meanConfidence: 0, ms: 0, message: 'canceled' };
@@ -1129,7 +1137,7 @@ async function scanLocalFile(file: File, kind: LocalFileKind, requestId: string)
   const extractMs = Math.round(performance.now() - started);
   const response = (await chrome.runtime.sendMessage({
     type: 'DETECT_PII',
-    payload: { requestId, text },
+    payload: { requestId, text, file: true },
   })) as (PiiResultResponse & { error?: string }) | DetectionCanceledResponse | undefined;
   const result = requirePiiResult(response);
   const spans = result.payload.spans;
@@ -1338,6 +1346,7 @@ const attachmentInterceptor = new AttachmentInterceptor({
   scan(file, signal) {
     const kind = fileKind(file);
     const requestId = crypto.randomUUID();
+    fileProgress = { requestId, fraction: null };
     if (kind === 'text' || kind === 'docx' || kind === 'xlsx' || kind === 'pptx') {
       return cancelableScan(requestId, signal, () => scanLocalFile(file, kind, requestId));
     }
@@ -1362,6 +1371,8 @@ const attachmentInterceptor = new AttachmentInterceptor({
     if (!busy) return;
     ocrIndicator = new ScanningIndicator(settings?.theme ?? 'dark', () => cancel?.(), t('si.reading'));
     ocrIndicator.start();
+    // The check may have started in the background while the previous file was being reviewed.
+    if (fileProgress?.fraction != null) ocrIndicator.setProgress(fileProgress.fraction);
   },
 });
 attachmentInterceptor.start();
@@ -1537,6 +1548,11 @@ const clipboardInterceptor = new ClipboardInterceptor({
 // --- Settings listener ---
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse): undefined => {
+  if (message.type === 'DETECTION_PROGRESS') {
+    showFileProgress(message as DetectionProgressMessage);
+    return undefined;
+  }
+
   if (message.type === 'GET_PAGE_PROTECTION_STATE') {
     // Answered synchronously: the popup asks the active tab when it opens,
     // and a page that has not been pasted into yet answers `null` rather than

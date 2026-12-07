@@ -40,9 +40,17 @@ export interface NerProvider {
   readonly mode: NerProviderMode;
   readonly model?: NerModelKey;
   readonly modelLabel?: string;
-  detect(text: string, signal?: AbortSignal): Promise<PiiSpan[]>;
+  detect(text: string, signal?: AbortSignal, run?: NerRunOptions): Promise<PiiSpan[]>;
   getLastTiming?(): NerTimingInfo | undefined;
   getDevice?(): NerInferenceDevice | undefined;
+}
+
+/** Settings for one model pass. */
+export interface NerRunOptions {
+  /** Time budget in long paste mode, in place of the provider's own (attached files get a longer one). */
+  longTextBudgetMs?: number;
+  /** Called after each part of the text the model has read. */
+  onProgress?(scanned: number, total: number): void;
 }
 
 function throwIfAborted(signal?: AbortSignal): void {
@@ -213,6 +221,13 @@ export const FALLBACK_MAX_CHUNK_CHARS = 800;
 export const DEFAULT_LONG_TEXT_CHARS = 20_000;
 /** Model-pass time budget in long paste mode. */
 export const DEFAULT_LONG_TEXT_BUDGET_MS = 20_000;
+/**
+ * Budget for the text of an attached file. The user waits on a file with a
+ * progress readout and a Cancel button, so the model reads all of a long
+ * document (about 200,000 characters take 35 s on 4 threads) and stops only
+ * on very long ones.
+ */
+export const FILE_LONG_TEXT_BUDGET_MS = 120_000;
 
 // Distilbert-uncased + AI4Privacy emits softer scores than typical NER models
 // (e.g., a clear "Acme Corp" landed at 0.46 in real test traffic). Privacy
@@ -1568,7 +1583,8 @@ export function createTransformersNerProvider(
   async function detectChunked(
     text: string,
     classifier: TokenClassificationPipeline,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    run?: NerRunOptions
   ): Promise<{ spans: PiiSpan[]; chunkCount: number; coverage?: NerCoverage; stages: NerStageTimes }> {
     throwIfAborted(signal);
     const tokenizer = classifier.tokenizer;
@@ -1580,7 +1596,7 @@ export function createTransformersNerProvider(
     // time budget instead of freezing the
     // composer. Pattern rules are unaffected and always cover everything.
     const longMode = text.length >= (options.longTextChars ?? DEFAULT_LONG_TEXT_CHARS);
-    const budgetMs = options.longTextBudgetMs ?? DEFAULT_LONG_TEXT_BUDGET_MS;
+    const budgetMs = run?.longTextBudgetMs ?? options.longTextBudgetMs ?? DEFAULT_LONG_TEXT_BUDGET_MS;
     let chunks = allChunks;
     let skippedNonProse = 0;
     if (longMode) {
@@ -1658,6 +1674,7 @@ export function createTransformersNerProvider(
       }
 
       spans.push(...converted);
+      run?.onProgress?.(scannedChunks, allChunks.length);
     }
 
     const coverage: NerCoverage | undefined = longMode
@@ -1689,7 +1706,7 @@ export function createTransformersNerProvider(
     mode: 'transformers',
     model: model.key,
     modelLabel: model.label,
-    async detect(text: string, signal?: AbortSignal): Promise<PiiSpan[]> {
+    async detect(text: string, signal?: AbortSignal, run?: NerRunOptions): Promise<PiiSpan[]> {
       throwIfAborted(signal);
       const startedAt = performance.now();
       const wasCold = !pipelineReady;
@@ -1701,7 +1718,7 @@ export function createTransformersNerProvider(
       const classifier = await ensurePipeline();
       throwIfAborted(signal);
       const inferenceStartedAt = performance.now();
-      const { spans, chunkCount, coverage, stages } = await detectChunked(text, classifier, signal);
+      const { spans, chunkCount, coverage, stages } = await detectChunked(text, classifier, signal, run);
       throwIfAborted(signal);
       const inferenceMs = Math.round(performance.now() - inferenceStartedAt);
       const totalMs = Math.round(performance.now() - startedAt);

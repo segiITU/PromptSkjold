@@ -184,6 +184,19 @@ export interface DetectPiiRequest {
     text: string;
     requestId: string;
     config?: DetectionOptions;
+    /** The text of an attached file: the model gets the longer file time limit, and progress is reported to the tab. */
+    file?: boolean;
+  };
+}
+
+/** How far the model has got with a file check; the offscreen document sends it, the service worker relays it to the tab. */
+export interface DetectionProgressMessage {
+  type: 'DETECTION_PROGRESS';
+  payload: {
+    requestId: string;
+    /** Parts of the text the model has read so far. */
+    scanned: number;
+    total: number;
   };
 }
 
@@ -533,6 +546,7 @@ export type Message =
   | OcrImageRequest
   | OcrResultResponse
   | DetectPiiRequest
+  | DetectionProgressMessage
   | CancelDetectionRequest
   | DetectionCanceledResponse
   | DetectionFailedResponse

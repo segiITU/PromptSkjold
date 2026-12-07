@@ -10,6 +10,7 @@ import { TESSERACT_ENGINE_ID, TesseractEngine } from '../ocr/tesseract-engine';
 import type { GrayImage, OcrEngine, OcrResult } from '../ocr/types';
 import type { DetectionOptions, OcrResultResponse, RedactPdfResponse } from '../shared/message-types';
 import { detectWithExternalNer } from './detection';
+import type { NerRunOptions } from './ner-provider';
 import { openPdf } from './pdf-loader';
 import { redactPdf } from './pdf-redact';
 
@@ -128,6 +129,7 @@ async function runPdf(
   bytes: Uint8Array,
   config: DetectionOptions | undefined,
   signal: AbortSignal,
+  run?: NerRunOptions,
 ): Promise<OcrResultResponse> {
   if (bytes.length > MAX_PDF_BYTES) return empty(requestId, 'unreadable', 'The PDF is too large to check.');
   const started = performance.now();
@@ -154,7 +156,7 @@ async function runPdf(
     );
     const extractMs = Math.round(performance.now() - started);
     const { spans, nerCoverage, stages } = extraction.text
-      ? await detectWithExternalNer(extraction.text, config, signal)
+      ? await detectWithExternalNer(extraction.text, config, signal, run)
       : { spans: [], nerCoverage: undefined, stages: undefined };
     return {
       type: 'OCR_RESULT',
@@ -231,6 +233,8 @@ export async function runOcr(
   dataUrl: string,
   config: DetectionOptions | undefined,
   signal: AbortSignal,
+  /** Model settings for the text found: attached files get the file time budget and report progress. */
+  run?: NerRunOptions,
 ): Promise<OcrResultResponse> {
   let bytes: Uint8Array;
   let mime: string;
@@ -241,7 +245,7 @@ export async function runOcr(
   }
 
   // A PDF can arrive with a generic or missing type; its first bytes decide.
-  if (mime === 'application/pdf' || sniffBinaryKind(bytes.subarray(0, 32)) === 'pdf') return runPdf(requestId, bytes, config, signal);
+  if (mime === 'application/pdf' || sniffBinaryKind(bytes.subarray(0, 32)) === 'pdf') return runPdf(requestId, bytes, config, signal, run);
 
   let image: ImageData;
   try {
@@ -256,7 +260,7 @@ export async function runOcr(
     const read = await readText(ocr, gray, signal);
     const { result } = read.read;
     const { spans, nerCoverage } = result.text
-      ? await detectWithExternalNer(result.text, config, signal)
+      ? await detectWithExternalNer(result.text, config, signal, run)
       : { spans: [], nerCoverage: undefined };
     return {
       type: 'OCR_RESULT',

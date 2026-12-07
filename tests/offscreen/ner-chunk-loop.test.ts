@@ -96,6 +96,46 @@ describe('between chunks', () => {
   });
 });
 
+describe('run options', () => {
+  function budgetedProvider(classifier: any) {
+    return createTransformersNerProvider({
+      modelKey: 'bardsai',
+      getExtensionUrl: extensionUrl,
+      assetExists: async () => true,
+      detectWebGpu: async () => false,
+      loadTransformers: async () => ({ env: makeEnv(), pipeline: async () => classifier }),
+      // Every text is a long one here, and the provider's own budget is spent after the first part.
+      longTextChars: 10,
+      longTextBudgetMs: 0,
+    });
+  }
+
+  test('progress is reported after each part, ending at the total', async () => {
+    const reports: Array<[number, number]> = [];
+    await provider(makeClassifier()).detect(TEXT, undefined, { onProgress: (scanned, total) => reports.push([scanned, total]) });
+    const total = reports[0][1];
+    expect(total).toBeGreaterThan(1);
+    expect(reports).toEqual(Array.from({ length: total }, (_, i) => [i + 1, total]));
+  });
+
+  test("a file's budget replaces the provider's own", async () => {
+    let calls = 0;
+    const counting = () => makeClassifier(() => {
+      calls += 1;
+    });
+    const paste = budgetedProvider(counting());
+    await paste.detect(TEXT);
+    expect(paste.getLastTiming?.()?.coverage).toMatchObject({ mode: 'partial', budgetExhausted: true });
+    const pasteCalls = calls;
+
+    calls = 0;
+    const file = budgetedProvider(counting());
+    await file.detect(TEXT, undefined, { longTextBudgetMs: 60_000 });
+    expect(file.getLastTiming?.()?.coverage).toMatchObject({ mode: 'full', budgetExhausted: false });
+    expect(calls).toBeGreaterThan(pasteCalls);
+  });
+});
+
 describe('wasmThreadCount', () => {
   test('one thread without cross-origin isolation', () => {
     expect(wasmThreadCount({ crossOriginIsolated: false, navigator: { hardwareConcurrency: 16 } })).toBe(1);

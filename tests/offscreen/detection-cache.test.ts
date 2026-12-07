@@ -54,6 +54,14 @@ describe('DetectionCache', () => {
     expect(a).not.toBe(b);
     expect(a).not.toContain(text);
   });
+
+  test('the time budget is part of the key, so a paste stopped early never stands in for a file', async () => {
+    const text = 'x'.repeat(MIN_CACHED_CHARS);
+    const paste = await detectionCacheKey(text, {});
+    const file = await detectionCacheKey(text, {}, 120_000);
+    expect(paste).not.toBe(file);
+    expect(await detectionCacheKey(text, {}, 120_000)).toBe(file);
+  });
 });
 
 describe('detectWithExternalNer reuses a recent result', () => {

@@ -1,6 +1,7 @@
 import type {
   CancelDetectionRequest,
   DetectPiiRequest,
+  DetectionProgressMessage,
   OcrImageRequest,
   OcrResultResponse,
   RedactPdfRequest,
@@ -459,8 +460,29 @@ async function ensureOffscreen(): Promise<void> {
   await offscreenReady;
 }
 
+/** Tabs waiting on a file check, by request id, so the offscreen document's progress reaches the right page. */
+const progressTabs = new Map<string, number>();
+
+function trackProgress(requestId: string, tabId: number | undefined): () => void {
+  if (typeof tabId !== "number") return () => undefined;
+  progressTabs.set(requestId, tabId);
+  return () => progressTabs.delete(requestId);
+}
+
+/** Relay a progress report to the tab that asked for the check; only the offscreen document may send one. */
+function relayProgress(message: DetectionProgressMessage, sender: chrome.runtime.MessageSender): void {
+  if (sender.id !== chrome.runtime.id || sender.tab || sender.url !== chrome.runtime.getURL(OFFSCREEN_URL)) return;
+  const tabId = progressTabs.get(message.payload.requestId);
+  if (tabId === undefined) return;
+  void chrome.tabs.sendMessage(tabId, message).catch(() => undefined);
+}
+
 /** Handle messages from content scripts and popup. */
 chrome.runtime.onMessage.addListener((message: Message, sender, sendResponse) => {
+  if (message.type === "DETECTION_PROGRESS") {
+    relayProgress(message, sender);
+    return false;
+  }
   if (handleVaultMessage(message, sender, sendResponse)) return true;
   if (!isBackgroundRequest(message)) {
     return false;
@@ -513,6 +535,7 @@ async function handleMessage(
         ...message,
         payload: { ...message.payload, config },
       };
+      const untrack = message.payload.file ? trackProgress(message.payload.requestId, sender.tab?.id) : () => undefined;
       // Forward to offscreen document and relay response back. If explicit
       // cancellation force-closes the offscreen document, translate the broken
       // message channel back into a normal cancellation response.
@@ -532,6 +555,8 @@ async function handleMessage(
           break;
         }
         sendResponse(detectionFailed(message.payload.requestId, err));
+      } finally {
+        untrack();
       }
       break;
     }
@@ -553,6 +578,7 @@ async function handleMessage(
         void chrome.action.setBadgeText({ text: "OCR", tabId }).catch(() => undefined);
       }
       const request: OcrImageRequest = { ...message, payload: { ...message.payload, config } };
+      const untrack = trackProgress(message.payload.requestId, tabId);
       try {
         sendResponse(await withOffscreenOperation(() => sendOffscreenRequest(request)));
         if (typeof tabId === "number") void chrome.action.setBadgeText({ text: "", tabId }).catch(() => undefined);
@@ -571,6 +597,8 @@ async function handleMessage(
             message: err instanceof Error ? err.message : String(err),
           },
         } satisfies OcrResultResponse);
+      } finally {
+        untrack();
       }
       break;
     }

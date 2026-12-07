@@ -14,7 +14,9 @@ import { debugLog } from './debug';
 import { detectPii } from './wasm-bridge';
 import { applySpanPostFilters } from './span-post-filter';
 import { detectionText } from './detection-text';
-import { createNerProvider, resetNerProviderCachesForTests, type NerProvider } from './ner-provider';
+import { createNerProvider, resetNerProviderCachesForTests, type NerProvider, type NerRunOptions } from './ner-provider';
+
+export { FILE_LONG_TEXT_BUDGET_MS } from './ner-provider';
 import { DetectionCache, MIN_CACHED_CHARS, detectionCacheKey } from './detection-cache';
 
 type NerProviderFactory = (
@@ -142,7 +144,8 @@ function unavailableCoverage(): NerCoverage {
 async function externalNerSpansFor(
   text: string,
   config?: DetectionOptions,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  run?: NerRunOptions
 ): Promise<ExternalNerResult> {
   throwIfAborted(signal);
   const mode = providerMode(config);
@@ -206,7 +209,9 @@ async function externalNerSpansFor(
     });
 
     try {
-      const spans = signal ? await provider.detect(text, signal) : await provider.detect(text);
+      const spans = run
+        ? await provider.detect(text, signal, run)
+        : signal ? await provider.detect(text, signal) : await provider.detect(text);
       throwIfAborted(signal);
       const nerMs = Math.round(performance.now() - startedAt);
       const timings = provider.getLastTiming?.();
@@ -273,12 +278,14 @@ const resultCache = new DetectionCache<DetectionResult>();
 export async function detectWithExternalNer(
   originalText: string,
   config?: DetectionOptions,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  run?: NerRunOptions
 ): Promise<DetectionResult> {
   throwIfAborted(signal);
-  // Short texts skip the cache without an await, so they start at once.
+  // Short texts skip the cache without an await, so they start at once. The time budget is part of the
+  // key: a paste that stopped at its budget must not stand in for the fuller check of the same text as a file.
   const key = originalText.length >= MIN_CACHED_CHARS
-    ? await detectionCacheKey(originalText, config).catch(() => null)
+    ? await detectionCacheKey(originalText, config, run?.longTextBudgetMs).catch(() => null)
     : null;
   const cached = key ? resultCache.get(key) : undefined;
   if (cached) {
@@ -287,7 +294,7 @@ export async function detectWithExternalNer(
       stages: { prepareMs: 0, nerMs: 0, patternsMs: 0, postFilterMs: 0, restoreMs: 0, cached: true },
     };
   }
-  const result = await detectUncached(originalText, config, signal);
+  const result = await detectUncached(originalText, config, signal, run);
   // A result without the model is not kept: once the model is up, the same text deserves a full check.
   if (key && result.nerCoverage?.reason !== 'model-unavailable') {
     resultCache.set(key, structuredClone(result), originalText.length);
@@ -298,7 +305,8 @@ export async function detectWithExternalNer(
 async function detectUncached(
   originalText: string,
   config?: DetectionOptions,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  run?: NerRunOptions
 ): Promise<DetectionResult> {
   let mark = performance.now();
   const lap = (): number => {
@@ -311,7 +319,7 @@ async function detectUncached(
   const readable = detectionText(originalText);
   const text = readable.text;
   const prepareMs = lap();
-  const { spans: externalNerSpans, nerMs, coverage, timings } = await externalNerSpansFor(text, config, signal);
+  const { spans: externalNerSpans, nerMs, coverage, timings } = await externalNerSpansFor(text, config, signal, run);
   throwIfAborted(signal);
   const nerStageMs = lap();
   const detectConfig = externalNerSpans.length > 0 ? config : regexOnlyConfig(config);

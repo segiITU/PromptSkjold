@@ -220,4 +220,34 @@ describe('ScanningIndicator', () => {
     expect(shadow?.textContent).toContain('This is taking unusually long');
     expect(counter?.textContent).toBe(textBeforeStop);
   });
+
+  it('shows progress as a percentage in place of the seconds counter', () => {
+    const indicator = new ScanningIndicator();
+    indicator.start();
+    const shadow = document.getElementById('pg-scanning-indicator-host')?.shadowRoot;
+
+    jest.advanceTimersByTime(16000);
+    expect(shadow?.querySelector('.pg-counter')?.textContent).toContain('s');
+
+    indicator.setProgress(0.426);
+    expect(shadow?.querySelector('.pg-progress')?.textContent).toBe(' · 42%');
+    expect(shadow?.querySelector('.pg-progress')?.getAttribute('aria-hidden')).toBe('true');
+    jest.advanceTimersByTime(3000);
+    expect(shadow?.querySelector('.pg-counter')?.textContent).toBe('');
+
+    indicator.setProgress(2);
+    expect(shadow?.querySelector('.pg-progress')?.textContent).toBe(' · 100%');
+    indicator.setProgress(Number.NaN);
+    expect(shadow?.querySelector('.pg-progress')?.textContent).toBe(' · 100%');
+  });
+
+  it('starts again without the progress of an earlier file', () => {
+    const indicator = new ScanningIndicator();
+    indicator.start();
+    indicator.setProgress(0.5);
+    indicator.stop();
+    indicator.start();
+    const shadow = document.getElementById('pg-scanning-indicator-host')?.shadowRoot;
+    expect(shadow?.querySelector('.pg-progress')?.textContent).toBe('');
+  });
 });

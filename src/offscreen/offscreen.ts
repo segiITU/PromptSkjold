@@ -2,6 +2,7 @@ import type {
   CancelDetectionRequest,
   DetectPiiRequest,
   DetectionCanceledResponse,
+  DetectionProgressMessage,
   GetNerStatusRequest,
   Message,
   OcrImageRequest,
@@ -13,10 +14,11 @@ import type {
   PiiResultResponse,
 } from '../shared/message-types';
 import { debugLog, initDebugFlag } from './debug';
-import { detectWithExternalNer, getNerStatus } from './detection';
+import { FILE_LONG_TEXT_BUDGET_MS, detectWithExternalNer, getNerStatus } from './detection';
 import { runOcr, runRedactPdf } from './ocr-handler';
 import { detectionFailed } from '../shared/detection-result';
 import { isWorkerOffscreenRequest } from '../shared/offscreen-protocol';
+import type { NerRunOptions } from './ner-provider';
 
 initDebugFlag();
 
@@ -27,6 +29,28 @@ function canceledResponse(requestId: string): DetectionCanceledResponse {
   return {
     type: 'DETECTION_CANCELED',
     payload: { requestId },
+  };
+}
+
+/** Progress reports are sent at most this often; the last part always gets one. */
+const PROGRESS_INTERVAL_MS = 250;
+
+/** Model settings for an attached file: the longer file budget, and progress reported for the tab to show. */
+function fileRun(requestId: string): NerRunOptions {
+  let sentAt = Number.NEGATIVE_INFINITY;
+  return {
+    longTextBudgetMs: FILE_LONG_TEXT_BUDGET_MS,
+    onProgress(scanned, total) {
+      const now = performance.now();
+      if (scanned < total && now - sentAt < PROGRESS_INTERVAL_MS) return;
+      sentAt = now;
+      const message: DetectionProgressMessage = { type: 'DETECTION_PROGRESS', payload: { requestId, scanned, total } };
+      try {
+        void chrome.runtime.sendMessage(message).catch(() => undefined);
+      } catch {
+        // Best effort: progress is only a readout.
+      }
+    },
   };
 }
 
@@ -72,7 +96,7 @@ chrome.runtime.onMessage.addListener(
       const { requestId, dataUrl, config } = (message as OcrImageRequest).payload;
       const abortController = new AbortController();
       activeDetections.set(requestId, abortController);
-      runOcr(requestId, dataUrl, config, abortController.signal)
+      runOcr(requestId, dataUrl, config, abortController.signal, fileRun(requestId))
         .then(sendResponse)
         .catch((err) => {
           console.error('[PG:offscreen] OCR error:', err);
@@ -114,7 +138,7 @@ chrome.runtime.onMessage.addListener(
 
     if (message.type !== 'DETECT_PII') return false;
 
-    const { text, requestId, config } = (message as DetectPiiRequest).payload;
+    const { text, requestId, config, file } = (message as DetectPiiRequest).payload;
     if (canceledDetections.delete(requestId)) {
       sendResponse(canceledResponse(requestId));
       return false;
@@ -129,7 +153,10 @@ chrome.runtime.onMessage.addListener(
     const abortController = new AbortController();
     activeDetections.set(requestId, abortController);
 
-    detectWithExternalNer(text, config, abortController.signal)
+    const detection = file
+      ? detectWithExternalNer(text, config, abortController.signal, fileRun(requestId))
+      : detectWithExternalNer(text, config, abortController.signal);
+    detection
       .then(({ spans, nerMs, nerCoverage, stages }) => {
         activeDetections.delete(requestId);
         const totalMs = Math.round(performance.now() - startTime);

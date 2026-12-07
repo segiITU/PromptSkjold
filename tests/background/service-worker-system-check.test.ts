@@ -224,6 +224,52 @@ describe('background system compatibility orchestration', () => {
     expect(response).toEqual({ type: 'NER_STATUS', payload: expect.objectContaining({ state: 'ready' }) });
   });
 
+  test('progress of a file check goes to the tab that asked, only from the offscreen document and only while it runs', async () => {
+    await importWorker();
+    store[SETTINGS_KEY] = { ...DEFAULT_SETTINGS, nerProvider: 'transformers' };
+    (chrome.runtime as any).id = 'test';
+    const tabsSend = jest.fn().mockResolvedValue(undefined);
+    (chrome.tabs as any).sendMessage = tabsSend;
+    hasDocument.mockResolvedValue(true);
+    let finish: (value: unknown) => void = () => undefined;
+    sendMessage.mockImplementation(async (message) => {
+      message = operationOf(message);
+      if (message?.type === 'OFFSCREEN_PING') return { type: 'OFFSCREEN_PONG' };
+      if (message?.type === 'DETECT_PII') return new Promise((resolve) => { finish = resolve; });
+      return {};
+    });
+    const progress = { type: 'DETECTION_PROGRESS', payload: { requestId: 'file-1', scanned: 2, total: 5 } };
+    const offscreen = { id: 'test', url: 'chrome-extension://test/offscreen/offscreen.html' };
+    const page = { id: 'test', url: 'https://chatgpt.com/', tab: { id: 7 } };
+
+    // The worker arms its idle-unload timer once the check is done; fake timers keep it from holding the test open.
+    jest.useFakeTimers();
+    try {
+      const response = new Promise((resolve) => {
+        messageListener?.({ type: 'DETECT_PII', payload: { requestId: 'file-1', text: 'Mette Hansen', file: true } }, page, resolve);
+      });
+      await flushAsyncWork();
+      await flushAsyncWork();
+
+      expect(messageListener?.(progress, offscreen, jest.fn())).toBe(false);
+      messageListener?.(progress, page, jest.fn());
+      messageListener?.(progress, { id: 'other', url: offscreen.url }, jest.fn());
+      messageListener?.({ ...progress, payload: { ...progress.payload, requestId: 'other' } }, offscreen, jest.fn());
+      expect(tabsSend).toHaveBeenCalledTimes(1);
+      expect(tabsSend).toHaveBeenCalledWith(7, progress);
+
+      finish({ type: 'PII_RESULT', payload: { requestId: 'file-1', spans: [] } });
+      await response;
+      messageListener?.(progress, offscreen, jest.fn());
+      expect(tabsSend).toHaveBeenCalledTimes(1);
+      // Let the worker arm its idle timer while the timers are still fake.
+      await flushAsyncWork();
+    } finally {
+      jest.clearAllTimers();
+      jest.useRealTimers();
+    }
+  });
+
   test('failed warmup flips Local AI to off and records a load failure reason', async () => {
     await importWorker();
     store[SETTINGS_KEY] = { ...DEFAULT_SETTINGS, nerProvider: 'transformers' };

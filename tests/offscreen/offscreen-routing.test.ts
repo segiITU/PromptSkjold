@@ -4,6 +4,7 @@ import type { OffscreenOperation } from '../../src/shared/offscreen-protocol';
 
 jest.mock('../../src/offscreen/debug', () => ({ debugLog: jest.fn(), initDebugFlag: jest.fn() }));
 jest.mock('../../src/offscreen/detection', () => ({
+  FILE_LONG_TEXT_BUDGET_MS: 120_000,
   detectWithExternalNer: jest.fn(),
   getNerStatus: jest.fn(() => ({ mode: 'off', state: 'unavailable' })),
 }));
@@ -127,5 +128,29 @@ describe('offscreen worker-only request routing', () => {
     const respond = jest.fn();
     listener(envelope({ type: 'OFFSCREEN_PING' }), worker(), respond);
     expect(respond).toHaveBeenCalledWith({ type: 'OFFSCREEN_PONG' });
+  });
+
+  test('an attached file gets the file budget and its progress is sent, at most every 250 ms and always at the end', async () => {
+    const sent: unknown[] = [];
+    (chrome.runtime as any).sendMessage = jest.fn(async (message: unknown) => { sent.push(message); });
+    detect.mockImplementation(async (_text, _config, _signal, run) => {
+      run.onProgress(1, 4);
+      run.onProgress(2, 4);
+      jest.advanceTimersByTime(300);
+      run.onProgress(3, 4);
+      run.onProgress(4, 4);
+      return { spans: [], nerMs: 2 };
+    });
+    const file: OffscreenOperation = { type: 'DETECT_PII', payload: { requestId: 'file-1', text: 'Private content', file: true } };
+    expect(listener(envelope(file), worker(), jest.fn())).toBe(true);
+    await flush();
+    expect(detect.mock.calls[0][3]).toMatchObject({ longTextBudgetMs: 120_000 });
+    expect(sent).toEqual([1, 3, 4].map((scanned) => ({ type: 'DETECTION_PROGRESS', payload: { requestId: 'file-1', scanned, total: 4 } })));
+  });
+
+  test('a pasted text keeps the paste budget and reports no progress', async () => {
+    expect(listener(envelope(request), worker(), jest.fn())).toBe(true);
+    await flush();
+    expect(detect.mock.calls[0]).toHaveLength(3);
   });
 });

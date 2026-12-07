@@ -96,6 +96,9 @@ export class ScanningIndicator {
   private indicatorEl: HTMLDivElement | null = null;
   private labelEl: HTMLSpanElement | null = null;
   private counterEl: HTMLSpanElement | null = null;
+  private progressEl: HTMLSpanElement | null = null;
+  /** Share of the work done (0-1) once the check reports it; it then replaces the seconds counter. */
+  private progress: number | null = null;
   private mounted = false;
   private tierTwoTimer: number | null = null;
   private tierThreeTimer: number | null = null;
@@ -132,6 +135,8 @@ export class ScanningIndicator {
     this.indicatorEl?.setAttribute('data-state', 'active');
     this.setLabel(this.label);
     this.hideCounter();
+    this.progress = null;
+    if (this.progressEl) this.progressEl.textContent = '';
     document.body.appendChild(this.host);
     this.mounted = true;
     this.cancelInvoked = false;
@@ -160,6 +165,7 @@ export class ScanningIndicator {
       <div class="pg-indicator pg-design-surface" data-theme="${this.theme}" lang="${getLanguage()}" data-state="active" role="status" aria-live="polite" aria-atomic="true">
         <span class="pg-status-dot" aria-hidden="true"></span>
         <span class="pg-label pg-design-muted"></span>
+        <span class="pg-progress" aria-hidden="true"></span>
         <span class="pg-counter"></span>
         <span class="pg-ellipsis" aria-hidden="true"></span>
         <button class="pg-cancel pg-design-button pg-design-button-subtle" type="button">${t('si.cancel')}</button>
@@ -169,9 +175,23 @@ export class ScanningIndicator {
     this.indicatorEl = this.shadow.querySelector('.pg-indicator');
     this.labelEl = this.shadow.querySelector('.pg-label');
     this.counterEl = this.shadow.querySelector('.pg-counter');
+    this.progressEl = this.shadow.querySelector('.pg-progress');
     this.shadow.querySelector('.pg-cancel')?.addEventListener('click', () => {
       this.invokeCancel();
     });
+  }
+
+  /** Show how much of the file has been checked, as a percentage, in place of the seconds counter. */
+  setProgress(fraction: number): void {
+    if (!Number.isFinite(fraction)) return;
+    this.progress = Math.max(0, Math.min(1, fraction));
+    this.hideCounter();
+    if (this.progressEl) {
+      const percent = new Intl.NumberFormat(getLanguage(), { style: 'percent', maximumFractionDigits: 0 });
+      const text = ` · ${percent.format(Math.floor(this.progress * 100) / 100)}`;
+      // Only rewritten when the number changes; it is hidden from screen readers, which would announce every update.
+      if (this.progressEl.textContent !== text) this.progressEl.textContent = text;
+    }
   }
 
   private invokeCancel(): void {
@@ -243,7 +263,7 @@ export class ScanningIndicator {
   }
 
   private updateCounterText(): void {
-    if (!this.counterEl || this.startTimeMs === null) {
+    if (!this.counterEl || this.startTimeMs === null || this.progress !== null) {
       return;
     }
 

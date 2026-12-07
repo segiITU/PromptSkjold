@@ -57,11 +57,15 @@ export class DetectionCache<T> {
 }
 
 /** The cache key, or null when the text is too short to be worth keeping or no digest is available. */
-export async function detectionCacheKey(text: string, config: DetectionOptions | undefined): Promise<string | null> {
+export async function detectionCacheKey(
+  text: string,
+  config: DetectionOptions | undefined,
+  budgetMs?: number,
+): Promise<string | null> {
   if (text.length < MIN_CACHED_CHARS) return null;
   const subtle = globalThis.crypto?.subtle;
   if (!subtle) return null;
   const digest = new Uint8Array(await subtle.digest('SHA-256', new TextEncoder().encode(text)));
   const hex = Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
-  return `${hex}|${JSON.stringify(config ?? {})}`;
+  return `${hex}|${budgetMs ?? 'default'}|${JSON.stringify(config ?? {})}`;
 }
