@@ -231,10 +231,12 @@ describe('several files', () => {
     expect((await done).map((f) => f.name)).toEqual(['b.png']);
   });
 
-  test('Cancel while the second file is read stops that file only, after the first was reviewed', async () => {
+  test('Cancel while the second file is read stops it and leaves out the files queued behind it', async () => {
     const signals = new Map<string, AbortSignal>();
+    const scanned: string[] = [];
     const interceptor = new AttachmentInterceptor({
       scan: (file, signal) => {
+        scanned.push(file.name);
         signals.set(file.name, signal!);
         if (file.name === 'a.png') return Promise.resolve(payload({ spans: [span('CPR')], boxes: [[box]] }));
         return new Promise((resolve) =>
@@ -248,10 +250,13 @@ describe('several files', () => {
         if (busy && name === 'b.png') setTimeout(() => cancel?.(), 0);
       },
     });
-    const kept = await interceptor.filter([image('a.png'), image('b.png')]);
-    expect(kept.map((f) => f.name)).toEqual(['a.png']);
+    const archive = new File(['x'], 'archive.zip', { type: 'application/zip' });
+    const kept = await interceptor.filter([image('a.png'), image('b.png'), image('c.png'), archive]);
+    // The first file was reviewed before Cancel; a file the extension does not read goes on as always.
+    expect(kept.map((f) => f.name)).toEqual(['a.png', 'archive.zip']);
     expect(signals.get('a.png')?.aborted).toBe(false);
     expect(signals.get('b.png')?.aborted).toBe(true);
+    expect(scanned).not.toContain('c.png');
   });
 
   test('each text review is told which file of how many it is', async () => {

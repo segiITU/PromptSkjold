@@ -63,7 +63,7 @@ export interface AttachmentInterceptorDeps {
    * Resolves to the file to attach (the original or a blacked-out copy), or null to leave it out.
    */
   reviewImage(args: ImageReviewArgs): Promise<File | null>;
-  /** Called around each scan so the page can show that work is going on; `cancel` stops that file's scan. */
+  /** Called around each scan so the page can show that work is going on; `cancel` stops that file's scan and leaves out the files queued behind it. */
   onBusy?(busy: boolean, fileName: string, cancel?: () => void): void;
 }
 
@@ -138,7 +138,7 @@ interface QueuedScan {
   /** Findings in the file name, checked just before the file itself. */
   names: Promise<PiiSpan[]>;
   settled: boolean;
-  /** Aborted by the Cancel button while this file is being read. */
+  /** Aborted by the Cancel button, for this file and every file still queued. */
   controller: AbortController;
 }
 
@@ -234,9 +234,18 @@ export class AttachmentInterceptor {
       scans.set(file, entry);
     }
 
+    // Cancel stops the file being read and leaves out every file that was still to be checked.
+    let canceled = false;
+    const cancelAll = (): void => {
+      canceled = true;
+      for (const entry of scans.values()) if (!entry.settled) entry.controller.abort();
+    };
+
     const allowed: File[] = [];
     for (const [i, file] of files.entries()) {
-      const kept = await this.checkOne(file, scans.get(file), { index: i + 1, total: files.length });
+      // Files this interceptor never reads go on as always; the rest are not attached unchecked.
+      if (canceled && this.canHandle(file)) continue;
+      const kept = await this.checkOne(file, scans.get(file), { index: i + 1, total: files.length }, cancelAll);
       if (kept) allowed.push(kept);
     }
     return allowed;
@@ -279,12 +288,13 @@ export class AttachmentInterceptor {
     file: File,
     scan: QueuedScan | undefined,
     position: { index: number; total: number },
+    cancel: () => void,
   ): Promise<File | null> {
     if (!this.canHandle(file)) return file;
     if (!scan) return this.askAbout(file, t('file.tooLarge'));
 
     // Only show the busy state when the answer is not ready yet.
-    if (!scan.settled) this.deps.onBusy?.(true, file.name, () => scan.controller.abort());
+    if (!scan.settled) this.deps.onBusy?.(true, file.name, cancel);
     let result: ScanPayload;
     try {
       result = await scan.promise;
@@ -301,7 +311,7 @@ export class AttachmentInterceptor {
 
     // The user turned the feature off or removed the files meanwhile.
     if (result.status === 'not-installed') return file;
-    // The user pressed Cancel while it was reading: leave the image out.
+    // The user pressed Cancel while it was reading: leave the file out.
     if (result.status === 'failed' && result.message === 'canceled') return null;
     if (result.status !== 'ok') {
       const why = result.message ? ` (${result.message})` : '';
