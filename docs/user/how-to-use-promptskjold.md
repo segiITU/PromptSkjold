@@ -38,7 +38,7 @@ This is on by default. You can switch it off with **Tjek billeder og scannede PD
 
 While it is on, when you choose, drop or paste a file in a supported chat, the file is held back and checked on your computer:
 
-1. A short "Reading…" indicator shows while the file is read. Scanned PDFs and big images take a few seconds, and a long document (50,000 characters, about 25 pages) about 10 seconds. **Cancel** on the indicator stops the check of that file; you are then asked whether to attach it unchecked or leave it out.
+1. A "Reading…" indicator shows while the file is read, with a percentage once the Local AI is working through the text. Scanned PDFs and big images take a few seconds, a document of 50,000 characters (about 25 pages) about 10 seconds, and one of 200,000 characters about 35 seconds. **Cancel** on the indicator (or Esc) stops the check: that file and any files still waiting to be checked are left out.
 2. If nothing personal is found, the file is attached as normal.
 3. If something is found, a review opens, the same as for pasted text. The file name is shown at the top. **Original** shows the text with the found items underlined in the colour of their category; **Entities** lists them. Click an underlined item to remove it from the list ("Entity removed"); click again to put it back. The confidence slider keeps items whose shown percentage is at or above the slider.
 4. Choose what to attach: the file with the items replaced, a blacked-out copy (images and PDFs up to 20 pages), the original, or nothing.
@@ -50,7 +50,7 @@ What you get for each type:
 - **Word (.docx)** keeps its format; the items are replaced in the text.
 - **Plain-text files** (txt, csv, tsv, md, log, json, xml, html, yaml, ini, eml, vcf, ics) keep their format. In csv and tsv files, replacements never contain a comma, quote or line break that would break a cell.
 
-If you attach several files at once, the first is checked straight away and the others are checked in the background while you review it. Each file's name is shown above its review.
+If you attach several files at once, the first is checked straight away and the others are checked in the background while you review it, one at a time. Each file's name is shown above its review.
 
 If a file cannot be read, or only part of it could be checked, a dialog titled "Image could not be checked" or "File could not be fully checked" says why and lets you attach it anyway or leave it out. Pages beyond the limits in [Detected Categories And Limitations](detected-categories-and-limitations.md) are not checked, and the dialog says so.
 

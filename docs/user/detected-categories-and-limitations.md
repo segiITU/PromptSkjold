@@ -64,6 +64,8 @@ When file review is turned on (options, "Check images and PDFs"), these limits a
 | Plain text: txt, csv, tsv, md, markdown, log, json, xml, html, htm, yaml, yml, ini, eml, vcf, ics, and any other `text/*` type | The text | 5 MB. |
 | Configuration, scripts and source code: env (also `.env`), conf, cfg, config, toml, properties, sql, tex, py, js, mjs, cjs, ts, jsx, tsx, java, kt, cs, go, rb, php, rs, swift, c, h, cpp, hpp, r, scala, sh, bash, zsh, ps1, bat, cmd | The text | 5 MB. |
 
+The Local AI reads a file's text for at most 2 minutes, enough for about 200,000 characters on a computer with 8 cores (less on a slower one). Text beyond that is checked by the patterns only, and the review says that part of the file was not fully checked.
+
 **Not read** (the file is passed on without a check): OpenDocument files, old Office files (`.doc`, `.xls`, `.ppt`), `.rtf`, `.heic`, `.tiff`, archives, and any other type. Word headers, footers, footnotes and comments, Excel and PowerPoint comments and charts, and the author and title stored inside Office files are also not read.
 
 Other things to know:
