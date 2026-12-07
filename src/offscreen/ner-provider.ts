@@ -28,6 +28,7 @@ import {
 } from '../shared/text-offsets';
 import { debugLog } from './debug';
 import { yieldToEventLoop } from './yield';
+import { buildOffsetMap } from './span-post-filter';
 import { nodeFs } from '../shared/node-fs';
 import {
   alignTokensToText,
@@ -164,6 +165,8 @@ export interface NerTextChunk {
   endChar: number;
   startByte: number;
   endByte: number;
+  /** The tokens the model will see (special tokens included), when already known. */
+  pieces?: string[];
 }
 
 interface NerStageTimes {
@@ -516,6 +519,7 @@ export function chunkTextForNer(
   }
 
   const boundedOverlap = Math.min(overlapChars, Math.max(0, maxChunkChars - 1));
+  const offsets = buildOffsetMap(text);
   const chunks: NerTextChunk[] = [];
   let startChar = 0;
 
@@ -525,8 +529,8 @@ export function chunkTextForNer(
     const endChar = Math.max(firstCodePointEnd, codePointBoundaryAtOrBefore(
       text, chunkBoundaryEnd(text, startChar, targetEnd, maxChunkChars)
     ));
-    const startByte = byteLength(text.slice(0, startChar));
-    const endByte = byteLength(text.slice(0, endChar));
+    const startByte = offsets.toByte(startChar);
+    const endByte = offsets.toByte(endChar);
     chunks.push({
       text: text.slice(startChar, endChar),
       startChar,
@@ -639,6 +643,7 @@ export function chunkTextByTokens(
     ];
   }
 
+  const offsets = buildOffsetMap(text);
   const chunks: NerTextChunk[] = [];
   let tokenStart = 0;
 
@@ -656,8 +661,8 @@ export function chunkTextByTokens(
       text: text.slice(startChar, endChar),
       startChar,
       endChar,
-      startByte: byteLength(text.slice(0, startChar)),
-      endByte: byteLength(text.slice(0, endChar)),
+      startByte: offsets.toByte(startChar),
+      endByte: offsets.toByte(endChar),
     });
 
     if (boundary >= pieces.length) break;
@@ -675,7 +680,8 @@ function fitChunkToTokenBudget(
 ): NerTextChunk[] {
   const pieces = safeTokenize(tokenizer, chunk.text);
   if (!pieces) throw new Error('Unable to verify the Local AI input token limit.');
-  if (pieces.length <= maxPositions) return [chunk];
+  // Kept, so the chunk is not tokenized a second time before the model reads it.
+  if (pieces.length <= maxPositions) return [{ ...chunk, pieces }];
 
   const characters = Array.from(chunk.text);
   if (characters.length < 2) {
@@ -1609,7 +1615,7 @@ export function createTransformersNerProvider(
       // Transformers.js leaves 'start'/'end' undefined, and searching for each
       // predicted fragment puts spans on the wrong words (see token-offsets.ts).
       const alignStartedAt = performance.now();
-      const pieces = tokenizer ? safeTokenize(tokenizer, chunk.text) : null;
+      const pieces = chunk.pieces ?? (tokenizer ? safeTokenize(tokenizer, chunk.text) : null);
       const ranges = pieces ? alignTokensToText(chunk.text, pieces) : null;
       const coverage = ranges && pieces ? alignmentCoverage(ranges, pieces) : 0;
       const useOffsets = ranges !== null && coverage >= MIN_ALIGNMENT_COVERAGE;
