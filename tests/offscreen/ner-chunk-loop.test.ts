@@ -1,6 +1,7 @@
 import {
   createTransformersNerProvider,
   resetNerProviderCachesForTests,
+  wasmThreadCount,
   type NerTokenizerLike,
   type TokenClassificationItem,
 } from '../../src/offscreen/ner-provider';
@@ -92,5 +93,18 @@ describe('between chunks', () => {
     });
     await expect(provider(classifier).detect(TEXT, controller.signal)).rejects.toThrow(/canceled/i);
     expect(calls).toBeLessThan(4);
+  });
+});
+
+describe('wasmThreadCount', () => {
+  test('one thread without cross-origin isolation', () => {
+    expect(wasmThreadCount({ crossOriginIsolated: false, navigator: { hardwareConcurrency: 16 } })).toBe(1);
+    expect(wasmThreadCount({})).toBe(1);
+  });
+
+  test('half the cores, at most four, when isolated', () => {
+    expect(wasmThreadCount({ crossOriginIsolated: true, navigator: { hardwareConcurrency: 2 } })).toBe(1);
+    expect(wasmThreadCount({ crossOriginIsolated: true, navigator: { hardwareConcurrency: 6 } })).toBe(3);
+    expect(wasmThreadCount({ crossOriginIsolated: true, navigator: { hardwareConcurrency: 16 } })).toBe(4);
   });
 });

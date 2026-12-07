@@ -878,6 +878,18 @@ async function assertRequiredAssetsAvailable(
   }
 }
 
+/** Upper bound on model threads: past this the speed-up flattens and the page competes with the browser. */
+export const MAX_WASM_THREADS = 4;
+
+/** Threads for the CPU model: half the cores (at most MAX_WASM_THREADS), or 1 when the page is not isolated. */
+export function wasmThreadCount(
+  scope: { crossOriginIsolated?: boolean; navigator?: { hardwareConcurrency?: number } } = globalThis
+): number {
+  if (!scope.crossOriginIsolated) return 1;
+  const cores = scope.navigator?.hardwareConcurrency ?? 1;
+  return Math.max(1, Math.min(MAX_WASM_THREADS, Math.floor(cores / 2)));
+}
+
 function configureTransformersEnvironment(
   transformers: TransformersModule,
   getExtensionUrl: (path: string) => string,
@@ -918,10 +930,10 @@ function configureTransformersEnvironment(
     mjs: `${runtimeRoot}${wasmFile}.mjs`,
     wasm: `${runtimeRoot}${wasmFile}.wasm`,
   };
-  // Extension pages do not have cross-origin isolation, so SharedArrayBuffer
-  // is unavailable. Force single-threaded execution to avoid ORT trying to
-  // spin up worker threads that would fail to load.
-  wasmEnv.numThreads = 1;
+  // Threads need SharedArrayBuffer, which only a cross-origin isolated page
+  // has (the manifest's COOP/COEP keys make extension pages isolated). Without
+  // it ORT must not try to start worker threads, so stay single-threaded.
+  wasmEnv.numThreads = wasmThreadCount();
   wasmEnv.proxy = false;
 
   debugLog('[PG:ner] transformers env configured', {
