@@ -37,6 +37,7 @@ import { buildReplacedFile, readLocalText, requestPdfRedaction } from './file-re
 import { buildPlainTextCopy } from '../files/text-file';
 import { joinNameAndBody, nameFindings, nameForDetection, neutralFileName, splitFileName } from '../files/file-name';
 import { fileKind, type LocalFileKind } from '../files/kinds';
+import { reviewSourceLabel } from './review-source';
 import type { Replacement } from '../shared/anonymizer';
 import type { DetectionCanceledResponse, PiiResultResponse } from '../shared/message-types';
 import type { OverlayOptions } from '../ui/overlay/overlay';
@@ -1290,6 +1291,7 @@ function reviewImageFile(args: ImageReviewArgs): Promise<File | null> {
     };
     showReviewOverlay(joined.text, joined.spans, undefined, sink, {
       title: position.total > 1 ? t('ov.fileTitle', { i: position.index, total: position.total, name: file.name }) : file.name,
+      source: reviewSourceLabel({ kind: 'file', fileKind: 'image', name: file.name, position }),
       originalLabel: t('ov.attachOriginal'),
       confirmLabel: t('ov.blackoutAttach'),
       notes: args.notes,
@@ -1335,8 +1337,10 @@ const attachmentInterceptor = new AttachmentInterceptor({
       };
       showReviewOverlay(joined.text, joined.spans, undefined, sink, {
         title: position.total > 1 ? t('ov.fileTitle', { i: position.index, total: position.total, name: file.name }) : file.name,
+        source: reviewSourceLabel({ kind: 'file', fileKind: kind, name: file.name, position }),
         originalLabel: t('ov.attachOriginal'),
-        confirmLabel: t('ov.replaceAttach'),
+        // A PDF cannot be rewritten in place: replacing attaches a text copy, so the button says so.
+        confirmLabel: kind === 'pdf' ? t('ov.replaceAttachText') : t('ov.replaceAttach'),
         notes,
         extraAction: canBlackout
           ? { label: t('ov.attachBlackedPdf'), title: t('ov.attachBlackedPdfTitle') }
@@ -1417,7 +1421,7 @@ const interceptor = new PasteInterceptor(adapter, {
   onPiiDetected: (text, spans, timings) => {
     scanningIndicator?.stop();
     scanningIndicator = null;
-    showReviewOverlay(text, spans, timings);
+    showReviewOverlay(text, spans, timings, pasteSink, { source: reviewSourceLabel({ kind: 'paste' }) });
   },
 
   onError: (error) => {
@@ -1473,7 +1477,8 @@ const submitInterceptor = new SubmitInterceptor(adapter, {
     scanningIndicator = null;
     // With "Send med det samme efter gennemgang" on, the buttons say that they send.
     const sends = settings.sendAfterReview === true;
-    showReviewOverlay(text, spans, timings, submitSink, sends ? { confirmLabel: t('ov.confirmSend'), originalLabel: t('ov.sendOriginal') } : undefined);
+    const source = reviewSourceLabel({ kind: 'prompt' });
+    showReviewOverlay(text, spans, timings, submitSink, sends ? { source, confirmLabel: t('ov.confirmSend'), originalLabel: t('ov.sendOriginal') } : { source });
   },
 
   onError: (error) => {

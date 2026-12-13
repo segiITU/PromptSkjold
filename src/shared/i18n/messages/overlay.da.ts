@@ -76,4 +76,13 @@ export const daOverlay = {
   'ov.attachBlackedPdf': 'Vedhæft PDF med sorte felter',
   'ov.attachBlackedPdfTitle': 'Siderne bliver til billeder, og teksten under fjernes',
   'ov.fileTitle': '{i} af {total} · {name}',
+  'ov.replaceAttachText': 'Erstat og vedhæft som tekst',
+  'ov.src.paste': 'Indsat tekst',
+  'ov.src.prompt': 'Tekst i promptfeltet',
+  'ov.src.pdf': 'PDF-indhold: {name}',
+  'ov.src.docx': 'Word-indhold: {name}',
+  'ov.src.xlsx': 'Excel-indhold: {name}',
+  'ov.src.pptx': 'PowerPoint-indhold: {name}',
+  'ov.src.text': 'Filindhold: {name}',
+  'ov.src.image': 'Billede: {name}',
 } as const;

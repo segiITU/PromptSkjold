@@ -3,12 +3,13 @@
   import { LOGO_DATA_URI } from '../../shared/page-assets.generated';
   import { iconSvg } from '../../../shared/design/categories';
 
-  let { totalCount, timingMs, onClose, title, subtitle }: { totalCount: number; timingMs?: number; onClose: () => void; title?: string; subtitle?: string } = $props();
+  let { totalCount, timingMs, onClose, title, subtitle, source }: { totalCount: number; timingMs?: number; onClose: () => void; title?: string; subtitle?: string; source?: string } = $props();
 </script>
 
 <header class="pk-head">
   <img class="pk-logo" src={LOGO_DATA_URI} alt="" width="40" height="40" />
   <div class="pk-head-text">
+    {#if source}<p class="pk-source" id="pk-source" title={source}>{source}</p>{/if}
     <h2 class="pk-title" id="pk-title">{title ?? $tr('ov.title')}</h2>
     <p class="pk-sub" id="pk-sub">
       {#if subtitle}

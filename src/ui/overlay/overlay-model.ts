@@ -32,8 +32,10 @@ export interface OverlayCallbacks {
  * next to "original", and notes shown under the text.
  */
 export interface OverlayOptions {
-  /** Shown above the text tabs, e.g. the name of the file under review. */
+  /** The name of the file under review, if any. */
   title?: string;
+  /** What is under review, shown in the header: "PDF-indhold: rapport.pdf", "Tekst i promptfeltet". */
+  source?: string;
   /** Review an image: the picture takes the place of the text, items are outlined on it. */
   image?: {
     url: string;

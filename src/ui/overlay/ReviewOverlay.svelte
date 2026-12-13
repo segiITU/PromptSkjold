@@ -168,6 +168,7 @@
       timingMs={model.timings?.totalMs}
       onClose={() => model.cancel()}
       title={blocked ? $tr('ov.blockedTitle') : undefined}
+      source={model.options.source}
       subtitle={blocked ? $tr('ov.blockedSub') : undefined}
     />
 
@@ -219,7 +220,7 @@
     </div>
 
     <div class="pk-notes">
-      {#if model.options.title}
+      {#if model.options.title && !model.options.source}
         <p class="pk-file" title={model.options.title}>{model.options.title}</p>
       {/if}
       {#each model.options.notes ?? [] as note}

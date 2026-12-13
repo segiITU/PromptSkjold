@@ -78,4 +78,13 @@ export const enOverlay: Record<keyof typeof daOverlay, string> = {
   'ov.attachBlackedPdf': 'Attach blacked-out PDF',
   'ov.attachBlackedPdfTitle': 'Pages become pictures and the text underneath is removed',
   'ov.fileTitle': '{i} of {total} · {name}',
+  'ov.replaceAttachText': 'Replace and attach as text',
+  'ov.src.paste': 'Pasted text',
+  'ov.src.prompt': 'Text in the prompt field',
+  'ov.src.pdf': 'PDF content: {name}',
+  'ov.src.docx': 'Word content: {name}',
+  'ov.src.xlsx': 'Excel content: {name}',
+  'ov.src.pptx': 'PowerPoint content: {name}',
+  'ov.src.text': 'File content: {name}',
+  'ov.src.image': 'Image: {name}',
 };
