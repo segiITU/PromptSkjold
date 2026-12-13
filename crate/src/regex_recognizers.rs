@@ -68,6 +68,18 @@ static CPR_DOTTED_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\b(?:0[1-9]|[12]\d|3[01])(?:\.(?:0[1-9]|1[0-2])\.|/(?:0[1-9]|1[0-2])/)(?:19|20)?\d{2}[\-\x{2010}-\x{2015}\x{2212}]\d{4}\b").unwrap()
 });
 
+// CPR wrapped onto two lines ("010190\n-1234", "010190-\n1234"). A single line break with a dash on either side
+// of it; without the dash, two numbers on separate lines are left alone.
+static CPR_WRAPPED_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"\b(?:0[1-9]|[12]\d|3[01])",
+        r"(?:(?:0[1-9]|1[0-2])\d{2}|\.(?:0[1-9]|1[0-2])\.(?:19|20)?\d{2}|/(?:0[1-9]|1[0-2])/(?:19|20)?\d{2})",
+        r"(?:[ \t\x{a0}]*\r?\n[ \t\x{a0}]*[\-\x{2010}-\x{2015}\x{2212}]|[\-\x{2010}-\x{2015}\x{2212}][ \t\x{a0}]*\r?\n)",
+        r"[ \t\x{a0}]*\d{4}\b"
+    ))
+    .unwrap()
+});
+
 static CPR_BARE_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\b(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])\d{6}\b").unwrap()
 });
@@ -584,6 +596,11 @@ const RECOGNIZERS: &[Recognizer] = &[
     },
     Recognizer {
         pattern: &CPR_DOTTED_RE,
+        entity_type: EntityType::Cpr,
+        base_score: 0.85,
+    },
+    Recognizer {
+        pattern: &CPR_WRAPPED_RE,
         entity_type: EntityType::Cpr,
         base_score: 0.85,
     },
@@ -1181,6 +1198,25 @@ mod tests {
         assert_eq!(texts_of("cpr 01/01/1990-1234", EntityType::Cpr), vec!["01/01/1990-1234".to_string()]);
         // Mixed separators are not a date.
         assert!(texts_of("cpr 01/01.90-1234", EntityType::Cpr).is_empty());
+    }
+
+    #[test]
+    fn test_cpr_split_across_a_line_break() {
+        for (text, want) in [
+            ("CPR:\n010190\n-1234 tak", "010190\n-1234"),
+            ("010190\n- 1234", "010190\n- 1234"),
+            ("Kunde 010190-\n1234 ringede", "010190-\n1234"),
+            ("010190 \r\n\u{2013} 1234", "010190 \r\n\u{2013} 1234"),
+            ("cpr 01.01.90\n-1234", "01.01.90\n-1234"),
+        ] {
+            assert_eq!(texts_of(text, EntityType::Cpr), vec![want.to_string()], "{text:?}");
+        }
+        // The same date rules apply as on one line.
+        assert!(texts_of("310290\n-1234", EntityType::Cpr).is_empty());
+        // Without a dash, two numbers on separate lines are not joined into a CPR number.
+        assert!(texts_of("010190\n1234", EntityType::Cpr).is_empty());
+        // Nor across a blank line.
+        assert!(texts_of("010190\n\n-1234", EntityType::Cpr).is_empty());
     }
 
     #[test]

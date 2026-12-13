@@ -211,6 +211,8 @@ mod tests {
         assert_detects("Danish", "Kunde 230189-6382 ringede i dag", EntityType::Cpr, "230189-6382");
         assert_detects("English", "Her national ID, 230189-6382, was on the form.", EntityType::Cpr, "230189-6382");
         assert_detects("Danish", "Mit CPR-nummer: 23.01.89-6382 tak.", EntityType::Cpr, "23.01.89-6382");
+        assert_detects("Danish", "Hendes cpr er 230189\n-6382, og hun bor alene.", EntityType::Cpr, "230189\n-6382");
+        assert_detects("Danish", "Kunde 230189\n- 6382 ringede i dag", EntityType::Cpr, "230189\n- 6382");
     }
 
     #[test]
