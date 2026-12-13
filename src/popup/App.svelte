@@ -120,7 +120,9 @@
     min-height: var(--popup-height);
   }
   :global(body) {
-    background: var(--paper);
+    /* A plain white popup; cards keep their hairline border for separation. */
+    background: #fff;
+    --sheet: #fff;
   }
   h1 {
     margin: 0;

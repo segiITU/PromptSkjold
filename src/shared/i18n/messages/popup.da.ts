@@ -6,7 +6,7 @@ export const daPopup = {
   'site.ok': 'beskyttet',
   'site.bad': 'fejl',
   'pp.nav': 'Faner i popup',
-  'tab.protect': 'Beskyttelse',
+  'tab.protect': 'Status',
   'tab.detect': 'Hvad skal findes',
   'tab.test': 'Test',
   'tab.settings': 'Indstillinger',
@@ -40,7 +40,7 @@ export const daPopup = {
   'rules.hint': 'Pr. gruppe',
   'rules.toggle': '{name}: slå tjek til eller fra',
   'detect.note':
-    'Beskyttelse og Hvad skal findes bruger de samme til/fra-knapper. En ændring her gælder også dér.',
+    'Status og Hvad skal findes bruger de samme til/fra-knapper. En ændring her gælder også dér.',
   'group.desc.Identity': 'Navne, brugernavne, id og fødselsdato',
   'group.desc.Contact': 'E-mail, telefon, adresse',
   'group.desc.Financial': 'Kort, IBAN, konti, CPR',

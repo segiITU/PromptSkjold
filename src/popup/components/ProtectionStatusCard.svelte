@@ -65,5 +65,5 @@
 {/if}
 
 <style>
-	.status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+	.status { display: flex; justify-content: center; align-items: center; gap: 4px 10px; }
 </style>
