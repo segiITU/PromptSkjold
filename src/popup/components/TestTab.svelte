@@ -37,12 +37,21 @@
 	} = $props();
 
 	let flashed = $state<number | null>(null);
+	let outEl = $state<HTMLElement | undefined>();
+
+	const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+	// A finished check shows its result right under the input; bring it into view in the short popup.
+	$effect(() => {
+		if ($outcome.state === 'idle' || $outcome.state === 'running') return;
+		outEl?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+	});
 
 	/** Clicking a mark in the checked text brings its entry in the list into view. */
 	function showEntry(index: number) {
 		const el = document.getElementById(`pk-res-${index}`);
 		if (!el) return;
-		el.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+		el.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
 		el.focus({ preventScroll: true });
 		flashed = index;
 		setTimeout(() => (flashed = null), 1400);
@@ -63,10 +72,7 @@
 		</div>
 	</article>
 
-	<!-- What this test looks for. Separate from the protection settings, and all on each time the popup opens. -->
-	<CategoryChipsCard {categories} {enabledCount} {toggleCategory} />
-
-	<div class="out" aria-live="polite">
+	<div class="out" aria-live="polite" bind:this={outEl}>
 		{#if $outcome.state === 'idle'}
 			<p class="pk-fine">{$tr('test.empty')}</p>
 		{:else if $outcome.state === 'running'}
@@ -116,6 +122,9 @@
 			</article>
 		{/if}
 	</div>
+
+	<!-- What this test looks for. Separate from the protection settings, and all on each time the popup opens. -->
+	<CategoryChipsCard {categories} {enabledCount} {toggleCategory} />
 
 	<StatusDetails enabled={protection.enabled} nerStatus={protection.nerStatus} wasmStatus={protection.wasmStatus} />
 	<FeedbackCard {feedbackCounts} {clearFeedback} />
