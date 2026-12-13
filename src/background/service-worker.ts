@@ -18,7 +18,7 @@ import type {
 } from "../shared/message-types";
 import { loadSettings, saveSettings, logFeedback, purgeExpiredFeedback } from "../shared/storage";
 import { findUserSiteHost, isCuratedUrl, loadUserSiteHosts, USER_SITES_KEY } from "../shared/user-sites";
-import { syncUserSites as syncUserSitesOrThrow } from "./user-sites";
+import { injectIntoTabsMatching, syncUserSites as syncUserSitesOrThrow } from "./user-sites";
 import { removeLegacyDownloadedPack } from "../ocr/asset-store";
 import { openOnboardingOnInstall } from "../shared/onboarding-storage";
 import { TESSERACT_ENGINE_ID } from "../ocr/engine-ids";
@@ -828,6 +828,9 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   // The language files used to be a download kept in Cache storage; they ship in the package now.
   await removeLegacyDownloadedPack(TESSERACT_ENGINE_ID).catch(() => undefined);
   await syncUserSites();
+  // Chatbot tabs open before the install have no content script until they reload; start it in them now.
+  // Not on an update: the old copy is still running there and a second one would double every review.
+  if (details?.reason === "install") await injectIntoTabsMatching(builtInSitePatterns()).catch(() => undefined);
   await purgeExpiredFeedback().catch(() => undefined);
   await purgeExpiredVaultRecords().catch(() => undefined);
   // A short welcome guide, only after a fresh install and only once.
@@ -835,6 +838,12 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 
   await updateActiveTabIcon();
 });
+
+/** The chatbot addresses the manifest's content scripts cover. */
+function builtInSitePatterns(): string[] {
+  const scripts: Array<{ matches?: string[] }> = chrome.runtime.getManifest().content_scripts ?? [];
+  return [...new Set(scripts.flatMap((script) => script.matches ?? []))];
+}
 
 chrome.runtime.onStartup.addListener(() => {
   void purgeExpiredFeedback().catch(() => undefined);

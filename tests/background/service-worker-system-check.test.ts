@@ -7,7 +7,9 @@ const SETTINGS_KEY = 'pg_settings';
 
 describe('background system compatibility orchestration', () => {
   let store: Record<string, unknown>;
-  let installedListener: (() => Promise<void>) | undefined;
+  let installedListener: ((details?: { reason: string }) => Promise<void>) | undefined;
+  let executeScript: jest.Mock;
+  let tabsQuery: jest.Mock;
   let messageListener: ((message: unknown, sender: unknown, sendResponse: (response: unknown) => void) => boolean) | undefined;
   let storageChangedListener: ((changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, areaName: string) => void) | undefined;
   let sendMessage: jest.Mock;
@@ -30,6 +32,8 @@ describe('background system compatibility orchestration', () => {
     createDocument = jest.fn().mockResolvedValue(undefined);
     closeDocument = jest.fn().mockResolvedValue(undefined);
     hasDocument = jest.fn().mockResolvedValue(false);
+    executeScript = jest.fn().mockResolvedValue([]);
+    tabsQuery = jest.fn().mockResolvedValue([]);
 
     (globalThis as any).chrome = {
       storage: {
@@ -46,6 +50,12 @@ describe('background system compatibility orchestration', () => {
         onInstalled: { addListener: jest.fn((listener) => { installedListener = listener; }) },
         onStartup: { addListener: jest.fn() },
         getURL: jest.fn((path: string) => `chrome-extension://test/${path}`),
+        getManifest: jest.fn(() => ({
+          content_scripts: [
+            { matches: ['https://chatgpt.com/*', 'https://claude.ai/*'], js: ['content/content-script.js'] },
+            { matches: ['https://chatgpt.com/*', 'https://claude.ai/*'], js: ['content/clipboard-interceptor-page.js'], world: 'MAIN' },
+          ],
+        })),
       },
       offscreen: {
         hasDocument,
@@ -56,8 +66,9 @@ describe('background system compatibility orchestration', () => {
         onAdded: { addListener: jest.fn() },
         onRemoved: { addListener: jest.fn() },
       },
+      scripting: { executeScript },
       tabs: {
-        query: jest.fn().mockResolvedValue([]),
+        query: tabsQuery,
         get: jest.fn(),
         create: jest.fn(),
         onActivated: { addListener: jest.fn() },
@@ -92,6 +103,27 @@ describe('background system compatibility orchestration', () => {
       criticalModal: 'pending',
     }));
     expect(createDocument).toHaveBeenCalledTimes(1);
+  });
+
+  test('a fresh install starts PromptSkjold in chatbot tabs that were already open', async () => {
+    await importWorker();
+    tabsQuery.mockImplementation(async (query: { url?: string[] }) =>
+      Array.isArray(query?.url) && query.url.includes('https://chatgpt.com/*') ? [{ id: 7, url: 'https://chatgpt.com/c/1' }] : []);
+
+    await installedListener?.({ reason: 'install' });
+
+    expect(tabsQuery).toHaveBeenCalledWith({ url: ['https://chatgpt.com/*', 'https://claude.ai/*'] });
+    expect(executeScript).toHaveBeenCalledWith({ target: { tabId: 7 }, files: ['content/clipboard-interceptor-page.js'], world: 'MAIN' });
+    expect(executeScript).toHaveBeenCalledWith({ target: { tabId: 7 }, files: ['content/content-script.js'] });
+  });
+
+  test('an update leaves open tabs alone: the old copy still runs there', async () => {
+    await importWorker();
+    tabsQuery.mockResolvedValue([{ id: 7, url: 'https://chatgpt.com/c/1' }]);
+
+    await installedListener?.({ reason: 'update' });
+
+    expect(executeScript).not.toHaveBeenCalled();
   });
 
   test('does not disable Local AI on warning memory', async () => {

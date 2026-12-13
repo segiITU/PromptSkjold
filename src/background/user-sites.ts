@@ -45,7 +45,16 @@ async function register(host: string): Promise<void> {
 
 /** Registered scripts only apply to pages opened later; cover tabs already open. */
 async function injectIntoOpenTabs(host: string): Promise<void> {
-  const tabs = await chrome.tabs.query({ url: originPattern(host) });
+  await injectIntoTabsMatching(originPattern(host));
+}
+
+/**
+ * Run the content scripts in open tabs whose address matches one of the patterns. Only for tabs that do not
+ * run them yet: a second copy would review every paste and submit twice.
+ */
+export async function injectIntoTabsMatching(patterns: string | string[]): Promise<void> {
+  if (patterns.length === 0) return;
+  const tabs = await chrome.tabs.query({ url: patterns });
   for (const tab of tabs) {
     if (typeof tab.id !== 'number') continue;
     try {
