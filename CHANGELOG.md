@@ -4,7 +4,7 @@ All notable public changes to PromptSkjold are documented in this file. Entries 
 
 The project follows public beta release notes for `0.x` versions.
 
-## [Unreleased]
+## [0.6.1] - Public Beta
 
 ### Detection
 
