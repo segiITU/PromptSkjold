@@ -4,6 +4,22 @@ All notable public changes to PromptSkjold are documented in this file. Entries 
 
 The project follows public beta release notes for `0.x` versions.
 
+## [Unreleased]
+
+### Detection
+
+- A CPR number wrapped onto two lines with a dash on either side of the break (`010190` / `-1234`, `010190-` / `1234`) is found and replaced as a whole. Two numbers on separate lines without a dash are still left alone.
+
+### Review and sending
+
+- The review says what it is checking: `PDF-indhold: rapport.pdf`, `Word-indhold: …`, `Tekst i promptfeltet` or `Indsat tekst`. For a PDF, the replace button says that a text copy is attached ("Erstat og vedhæft som tekst").
+- Chatbot tabs that were open before PromptSkjold was installed are protected straight away, without reloading the page.
+
+### Look and feel
+
+- The popup is white. Its first tab is called "Status" in Danish, and the status line is centred.
+- Under Test, the checked text is shown right under the input and brought into view when the check finishes.
+
 ## [0.6.0] - Public Beta
 
 The first release of PromptSkjold, the Danish and English fork of Privacy Guardrail 0.5.0. Everything below is new compared with that version.
