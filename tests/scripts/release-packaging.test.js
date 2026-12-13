@@ -88,6 +88,7 @@ describe('official release packaging', () => {
 
   test('classifies source maps and private/source-only paths as package exclusions', () => {
     expect(isForbiddenPackageEntry('background/service-worker.js.map')).toBe(true);
+    expect(isForbiddenPackageEntry('content/content-script.d.ts')).toBe(true);
     expect(isForbiddenPackageEntry('.private-docs/plan.md')).toBe(true);
     expect(isForbiddenPackageEntry('docs/issues/public-beta-launch/README.md')).toBe(true);
     expect(isForbiddenPackageEntry('benchmarks/corpora/openpii.jsonl')).toBe(true);

@@ -102,6 +102,8 @@ const FORBIDDEN_PACKAGE_EXTENSIONS = /\.(pem|key|crx|p12|pfx)$/i;
 
 function isForbiddenPackageEntry(relativePath) {
   if (relativePath.endsWith('.map')) return true;
+  // TypeScript declarations that the build writes next to the bundles; nothing loads them at runtime.
+  if (relativePath.endsWith('.d.ts')) return true;
   if (FORBIDDEN_PACKAGE_EXTENSIONS.test(relativePath)) return true;
   if (FORBIDDEN_PACKAGE_FILES.has(path.basename(relativePath))) return true;
   // Chrome Web Store rejects any nested file named manifest.json — it treats
