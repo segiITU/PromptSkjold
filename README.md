@@ -50,7 +50,12 @@ Not read: old `.doc`, `.xls` and `.ppt`, `.rtf`, `.heic`, `.tiff`, Word headers,
 
 ## Install
 
-End users should install from the **Chrome Web Store** once the listing is live. Each GitHub Release also attaches the packaged ZIP and SHA-256 checksum for transparency and manual loading.
+Install PromptSkjold from the store for your browser:
+
+- **Chrome:** [PromptSkjold in the Chrome Web Store](https://chromewebstore.google.com/detail/mnphckdakifikolbkgjjljbdmohimcih)
+- **Edge:** [PromptSkjold in Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/promptskjold/aabkpokjpefgmhogoihhakjejilmbnac)
+
+Each GitHub Release also attaches the packaged ZIP and SHA-256 checksum for transparency and manual loading.
 
 For an unpacked developer install, see [`docs/developer/building.md`](docs/developer/building.md).
 
