@@ -4,6 +4,12 @@ All notable public changes to PromptSkjold are documented in this file. Entries 
 
 The project follows public beta release notes for `0.x` versions.
 
+## [Unreleased]
+
+### Security
+
+- Updated the JSON library inside the detection engine to a version with security fixes. The fixed problems could not be triggered in PromptSkjold.
+
 ## [0.6.1] - Public Beta
 
 ### Detection
