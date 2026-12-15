@@ -139,6 +139,19 @@ npm run test:ner:model
 
 Those local model fixtures are not part of the public initial commit.
 
+## Dependency Overrides
+
+`package.json` forces newer versions of two packages that only the test tools use. Nothing here ends up in the extension.
+
+| Override | Why |
+|---|---|
+| `glob` `^14.0.9` | Jest 30 asks for `glob` 13, which has a known vulnerability (GHSA-c6wh-w8c3-cv3g). It is fixed from 14.0.6. |
+| `minimatch` `^11.0.8`, only under `test-exclude` | `test-exclude`, which Jest uses for coverage, asks for `minimatch` 10, which has known vulnerabilities (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). They are fixed from 11.0.8. |
+
+When updating Jest, check whether they are still needed: remove the `overrides` block, run `npm install` and then `npm audit`. If the audit finds nothing, leave the block out. Otherwise put it back. After any change here, run `npm test` and `npx jest --coverage`, because only a coverage run uses `test-exclude`.
+
+Do not run `npm audit fix --force`. It can "fix" a warning by installing a much older version of Jest.
+
 ## Load In Chrome
 
 1. Build the extension.

@@ -40,7 +40,7 @@ upstream and what this fork changed. DFKI does not operate, review or endorse Pr
 | UI and brand | DFKI branding (replaced) | PromptSkjold name, icons, wordmark and bundled fonts, Danish-first interface with an English switch, category icons in the review. Design tokens in `src/shared/design/`. |
 | Privacy defaults | n/a | Debug logging and "remember across conversations" are off by default. The local correction log stores no text and is deleted after 30 days. The vault and the log are stored unencrypted in the browser profile (stated in `PRIVACY.md`). |
 | Hardening | n/a | Content security policy for extension pages with `connect-src 'self' data: blob:`, checked in the built package by `npm run check:built-package`; vault edits only from the settings page and 90-day retention for unpinned entries; typed text is held even when the site adapter finds no message box; review-before-send cannot be bypassed by stale pastes or cancel; Office files with DTDs or entities are refused and unpacked sizes are limited; changed Office copies drop document properties, comments and tracked-deletion text; `eval` removed from the shipped bundle; release packaging refuses key and certificate files. |
-| Tests | upstream suite | Rust 143, Jest 1464 (123 suites), Playwright 50 (real Chromium with the built extension and mock chat pages, asserting what reaches the network). |
+| Tests | upstream suite | Rust 167, Jest 1699 (149 suites), Playwright 69 (real Chromium with the built extension and mock chat pages, asserting what reaches the network). |
 
 ## Model
 
@@ -72,6 +72,10 @@ Firefox is not (the build relies on the offscreen-document API).
 CI (`.github/workflows/ci.yml`) runs `npm run validate:ci` (WASM build, Jest, svelte-check, permission audit, privacy boundary,
 cargo test, model-free build) and the Playwright harness against mock chat pages on every push and pull request. The model is
 not in the repository, so CI covers pattern-only detection; model-backed checks stay local.
+
+A separate workflow (`.github/workflows/audit.yml`) runs `npm audit` and `cargo audit` every Monday, and can be started by
+hand from the Actions tab. It checks the build tools, the bundled libraries and the Rust crates in the detection engine for
+newly published vulnerabilities. It is not part of CI, so a new advisory does not block unrelated work.
 
 ```bash
 npm test                          # Jest (unit)
