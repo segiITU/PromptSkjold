@@ -1,7 +1,6 @@
 const path = require('path');
 const CopyPlugin = require('copy-webpack-plugin');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
-const HtmlWebpackPlugin = require('html-webpack-plugin');
 const sveltePreprocess = require('svelte-preprocess');
 const { DefinePlugin } = require('webpack');
 const {
@@ -10,6 +9,15 @@ const {
   nerModelDefines,
 } = require('./scripts/extension-packaging');
 const { renderTermsHtml } = require('./scripts/terms-html');
+
+// Static pages, copied as they are. Each one names its own script and stylesheet.
+const HTML_PAGES = [
+  'popup/popup',
+  'options/options',
+  'onboarding/onboarding', // opened once after a fresh install
+  'offscreen/offscreen',
+  'system-check/system-check-offscreen',
+];
 
 class TermsHtmlPlugin {
   constructor(options = {}) {
@@ -140,6 +148,7 @@ module.exports = (_env = {}) => {
       new CopyPlugin({
         patterns: [
           { from: 'manifest.json', to: '.' },
+          ...HTML_PAGES.map((page) => ({ from: `src/${page}.html`, to: `${page}.html` })),
           { from: '_locales', to: '_locales' },
           { from: 'LICENSE', to: '.' },
           { from: 'NOTICE', to: '.' },
@@ -165,41 +174,6 @@ module.exports = (_env = {}) => {
           { from: 'vendor-data/ocr/*.traineddata', to: 'ocr/lang/[name][ext]' },
           ...getNerAssetCopyPatterns(__dirname),
         ],
-      }),
-
-      // Popup HTML
-      new HtmlWebpackPlugin({
-        template: 'src/popup/popup.html',
-        filename: 'popup/popup.html',
-        chunks: ['popup/popup'],
-      }),
-
-      // Options page HTML
-      new HtmlWebpackPlugin({
-        template: 'src/options/options.html',
-        filename: 'options/options.html',
-        chunks: ['options/options'],
-      }),
-
-      // Welcome guide HTML (opened once after a fresh install)
-      new HtmlWebpackPlugin({
-        template: 'src/onboarding/onboarding.html',
-        filename: 'onboarding/onboarding.html',
-        chunks: ['onboarding/onboarding'],
-      }),
-
-      // Offscreen HTML
-      new HtmlWebpackPlugin({
-        template: 'src/offscreen/offscreen.html',
-        filename: 'offscreen/offscreen.html',
-        chunks: ['offscreen/offscreen'],
-      }),
-
-      // Lightweight passive system-check offscreen HTML
-      new HtmlWebpackPlugin({
-        template: 'src/system-check/system-check-offscreen.html',
-        filename: 'system-check/system-check-offscreen.html',
-        chunks: ['system-check/system-check-offscreen'],
       }),
     ],
 
