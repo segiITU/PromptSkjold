@@ -6,6 +6,10 @@ The project follows public beta release notes for `0.x` versions.
 
 ## [Unreleased]
 
+### Your own sites
+
+- When you refuse access to a site you add, it is shown as refused straight away. It could stay on "Sætter beskyttelse op…" for up to five minutes.
+
 ### Security
 
 - Updated the JSON library inside the detection engine to a version with security fixes. The fixed problems could not be triggered in PromptSkjold.

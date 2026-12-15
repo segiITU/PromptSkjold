@@ -32,3 +32,18 @@
     sendMessage: jest.fn().mockResolvedValue(undefined),
   },
 };
+
+// Web Locks, which Chrome has in pages and workers but Node 20 and jsdom lack: one holder at a time, in order.
+const lockTails = new Map<string, Promise<unknown>>();
+const locks = {
+  request<T>(name: string, run: () => Promise<T>): Promise<T> {
+    const result = (lockTails.get(name) ?? Promise.resolve()).then(run);
+    lockTails.set(name, result.catch(() => undefined));
+    return result;
+  },
+};
+if (typeof navigator === 'undefined') {
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks } });
+} else {
+  Object.defineProperty(navigator, 'locks', { configurable: true, value: locks });
+}

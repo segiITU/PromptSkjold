@@ -3,10 +3,10 @@ import { DEFAULT_CURATED_URLS } from './constants';
 /**
  * Sites the user added themselves ("Add a site").
  *
- * Two storage keys, because two parties write them: the extension pages write
- * the list (what the user asked for), the service worker writes the status
- * (what it managed to set up). Keeping them apart means neither overwrites the
- * other.
+ * Two storage keys: the list (what the user asked for), written by the
+ * extension pages, and the status (how far the setup got), written by the pages
+ * and the service worker. Change the status only through
+ * {@link updateUserSiteStatuses}, or one of them can overwrite the other.
  */
 export const USER_SITES_KEY = 'pg_user_sites';
 export const USER_SITE_STATUS_KEY = 'pg_user_site_status';
@@ -204,8 +204,18 @@ export async function loadUserSiteStatuses(): Promise<UserSiteStatusMap> {
   return raw && typeof raw === 'object' ? (raw as UserSiteStatusMap) : {};
 }
 
-export async function saveUserSiteStatuses(statuses: UserSiteStatusMap): Promise<void> {
-  await chrome.storage.local.set({ [USER_SITE_STATUS_KEY]: statuses });
+/**
+ * Read, change and save the statuses as one step. The lock is shared by every page and the service worker of
+ * the extension, so no other update can land between the read and the save. Return the same object to save nothing.
+ */
+export async function updateUserSiteStatuses(
+  change: (latest: UserSiteStatusMap) => UserSiteStatusMap | Promise<UserSiteStatusMap>,
+): Promise<void> {
+  await navigator.locks.request(USER_SITE_STATUS_KEY, async () => {
+    const latest = await loadUserSiteStatuses();
+    const next = await change(latest);
+    if (next !== latest) await chrome.storage.local.set({ [USER_SITE_STATUS_KEY]: next });
+  });
 }
 
 /**
@@ -221,8 +231,7 @@ export async function addUserSite(host: string): Promise<{ granted: boolean }> {
   if (!sites.some((site) => site.host === host)) {
     await saveUserSites([...sites, { host, addedAt: Date.now() }]);
   }
-  const statuses = await loadUserSiteStatuses();
-  await saveUserSiteStatuses({ ...statuses, [host]: { state: 'pending' } });
+  await updateUserSiteStatuses((latest) => ({ ...latest, [host]: { state: 'pending' } }));
 
   let granted = false;
   try {
@@ -231,8 +240,7 @@ export async function addUserSite(host: string): Promise<{ granted: boolean }> {
     granted = false;
   }
   if (!granted) {
-    const latest = await loadUserSiteStatuses();
-    await saveUserSiteStatuses({ ...latest, [host]: { state: 'error', reason: 'permission-denied' } });
+    await updateUserSiteStatuses((latest) => ({ ...latest, [host]: { state: 'error', reason: 'permission-denied' } }));
   }
   return { granted };
 }
@@ -254,9 +262,7 @@ export async function markUserSiteVerified(host: string, now: number = Date.now(
 export async function removeUserSite(host: string): Promise<void> {
   const sites = await loadUserSites();
   await saveUserSites(sites.filter((site) => site.host !== host));
-  const statuses = await loadUserSiteStatuses();
-  delete statuses[host];
-  await saveUserSiteStatuses(statuses);
+  await updateUserSiteStatuses(({ [host]: _removed, ...others }) => others);
   const verified = await loadUserSiteVerified();
   if (verified[host]) {
     delete verified[host];
