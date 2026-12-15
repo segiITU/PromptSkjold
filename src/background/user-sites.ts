@@ -5,7 +5,7 @@ import {
   loadUserSites,
   originPattern,
   PENDING_GRACE_MS,
-  saveUserSiteStatuses,
+  updateUserSiteStatuses,
   type UserSiteStatus,
   type UserSiteStatusMap,
 } from '../shared/user-sites';
@@ -134,16 +134,19 @@ async function runSync(): Promise<void> {
     next[site.host] = status;
   }
 
-  // A refusal recorded by the page while this ran is newer than what was computed.
-  const latest = await loadUserSiteStatuses();
-  for (const [host, status] of Object.entries(next)) {
-    const seen = latest[host];
-    if (status.state === 'pending' && seen?.state === 'error' && !sameStatus(previous[host], seen)) {
-      next[host] = seen;
+  await updateUserSiteStatuses(async (latest) => {
+    const merged: UserSiteStatusMap = {};
+    // The list as it is now: a site added while this ran keeps the status its page wrote, a removed one gets none.
+    for (const { host } of await loadUserSites()) {
+      const computed = next[host];
+      const seen = latest[host];
+      // A refusal recorded by the page while this ran is newer than what was computed.
+      const refusedMeanwhile = computed?.state === 'pending' && seen?.state === 'error' && !sameStatus(previous[host], seen);
+      const status = computed && !refusedMeanwhile ? computed : seen;
+      if (status) merged[host] = status;
     }
-  }
-
-  const changed = Object.keys(next).length !== Object.keys(previous).length
-    || Object.entries(next).some(([host, status]) => !sameStatus(previous[host], status));
-  if (changed) await saveUserSiteStatuses(next);
+    const changed = Object.keys(merged).length !== Object.keys(latest).length
+      || Object.entries(merged).some(([host, status]) => !sameStatus(latest[host], status));
+    return changed ? merged : latest;
+  });
 }
