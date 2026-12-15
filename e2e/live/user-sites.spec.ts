@@ -158,3 +158,26 @@ test('removing the site stops the protection again', async () => {
   expect(sent).toEqual([PROMPT]);
   await page.close();
 });
+
+test('"Prøv igen" sets the site up again when the access was granted but the setup failed', async () => {
+  await harness.serviceWorker.evaluate(() => {
+    const register = chrome.scripting.registerContentScripts;
+    chrome.scripting.registerContentScripts = (async () => {
+      chrome.scripting.registerContentScripts = register;
+      throw new Error('simulated failure');
+    }) as typeof chrome.scripting.registerContentScripts;
+  });
+  const options = await harness.context.newPage();
+  await options.goto(`chrome-extension://${harness.extensionId}/options/options.html`);
+  const card = options.locator('#sites-section');
+  await card.getByPlaceholder('fx chat.dk').fill('retry.dk');
+  await card.locator('form').getByRole('button', { name: 'Tilføj' }).click();
+  const row = card.locator('.sites li', { hasText: 'retry.dk' });
+  await expect(row.getByRole('alert')).toBeVisible({ timeout: 15_000 });
+  expect(await statusOf('retry.dk')).toMatchObject({ state: 'error', reason: 'register-failed' });
+
+  await row.getByRole('button', { name: 'Prøv igen' }).click();
+  await expect(row.getByRole('img', { name: 'OK' })).toBeVisible({ timeout: 15_000 });
+  expect(await statusOf('retry.dk')).toEqual({ state: 'active' });
+  await options.close();
+});

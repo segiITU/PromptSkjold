@@ -22,6 +22,7 @@ export const PENDING_GRACE_MS = 5 * 60 * 1000;
 
 export interface UserSite {
   host: string;
+  /** When the user added it, or last tried it again. */
   addedAt: number;
 }
 
@@ -219,7 +220,7 @@ export async function updateUserSiteStatuses(
 }
 
 /**
- * Add a site and ask Chrome for access to it. Must be called from a click
+ * Add a site, or try one again, and ask Chrome for access to it. Must be called from a click
  * handler: the permission prompt needs a user gesture, so the request starts
  * before anything is awaited. If the page that asked closes while the prompt
  * is open (the toolbar popup does), the service worker finishes the job when
@@ -227,11 +228,14 @@ export async function updateUserSiteStatuses(
  */
 export async function addUserSite(host: string): Promise<{ granted: boolean }> {
   const request = chrome.permissions.request({ origins: [originPattern(host)] });
-  const sites = await loadUserSites();
-  if (!sites.some((site) => site.host === host)) {
-    await saveUserSites([...sites, { host, addedAt: Date.now() }]);
-  }
+  // Before the list, because the service worker starts the setup when the list changes and may finish at once.
   await updateUserSiteStatuses((latest) => ({ ...latest, [host]: { state: 'pending' } }));
+  // On a retry the new time is what starts the setup again, and gives the new prompt its own waiting time.
+  const sites = await loadUserSites();
+  const entry: UserSite = { host, addedAt: Date.now() };
+  await saveUserSites(sites.some((site) => site.host === host)
+    ? sites.map((site) => (site.host === host ? entry : site))
+    : [...sites, entry]);
 
   let granted = false;
   try {

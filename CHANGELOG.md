@@ -9,6 +9,7 @@ The project follows public beta release notes for `0.x` versions.
 ### Your own sites
 
 - When you refuse access to a site you add, it is shown as refused straight away. It could stay on "Sætter beskyttelse op…" for up to five minutes.
+- "Prøv igen" now sets the site up again when you had already allowed access but the setup failed. Before, nothing happened.
 
 ### Security
 
